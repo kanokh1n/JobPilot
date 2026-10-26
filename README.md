@@ -102,6 +102,13 @@ or add HTTPS in front later. Five wrong passwords from one address lock it out f
 
 Locally: `WEB_PASSWORD=... jobpilot web`, then http://localhost:8080.
 
+"Учёба" in the menu opens [GoLearn](https://github.com/kanokh1n/GoLearn) on port 7070 (`LEARN_PUBLISH`).
+GoLearn runs lesson code and a bash shell, so it sits in its own container (`learn`): no internet, no
+published port, not root, no capabilities, 600 MB, one CPU, 200 processes, and only `data/golearn` mounted.
+The `learn-gate` service (`jobpilot learn`) checks the site's session cookie and passes requests to it as if
+they came from localhost. `deploy.sh` copies the GoLearn checkout from `GOLEARN_DIR` (default
+`~/Desktop/GoLearn`).
+
 ## Chats (v4, v8)
 
 The worker copies the account's hh chats (the chat app's API: the list, then the messages of every chat

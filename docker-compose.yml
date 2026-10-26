@@ -25,3 +25,42 @@ services:
     volumes:
       - ./data:/app/data
       - ./accounts.toml:/app/accounts.toml:ro
+
+  # GoLearn: runs lesson code and a bash shell, so it is locked in. No internet (internal network only),
+  # no published port, not root, no capabilities, limited memory, CPU and processes, and no JobPilot files:
+  # only its own data/golearn folder. The `learn` gate below checks the site login and is the only way in.
+  learn:
+    build: ./golearn
+    image: golearn:latest
+    restart: unless-stopped
+    networks: [learn]
+    volumes:
+      - ./data/golearn:/app/data
+    tmpfs:
+      - /tmp:exec,size=256m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 600m
+    memswap_limit: 600m
+    cpus: 1
+    pids_limit: 200
+
+  learn-gate:
+    image: jobpilot:latest
+    depends_on: [web, learn]
+    restart: unless-stopped
+    command: ["jobpilot", "learn"]
+    env_file: .env
+    environment:
+      DATA_DIR: /app/data
+      LEARN_PORT: "7070"
+      LEARN_UPSTREAM: http://learn:7070
+    networks: [default, learn]
+    ports:
+      - "${LEARN_PUBLISH:-7070}:7070"
+    volumes:
+      - ./data:/app/data:ro
+
+networks:
+  learn:
+    internal: true

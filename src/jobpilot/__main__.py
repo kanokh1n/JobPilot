@@ -81,6 +81,10 @@ def main() -> None:
         from .web.app import main as web
 
         web()
+    elif command == "learn":
+        from .web.learn import main as learn
+
+        learn()
     elif command == "interviews-import":
         from .core.db import Database
         from .core.interviews import import_from_notes
@@ -130,7 +134,7 @@ def main() -> None:
         else:
             cli.run(account, live="--live" in sys.argv[3:], any_time="--any-time" in sys.argv[3:])
     else:
-        raise SystemExit("Usage: jobpilot [run|login|web|db-info|feeds-check|interviews-import|hh-auth|hh-whoami|hh-search|hh-run|hh-remind|hh-refresh|hh-explain|hh-chats] [account]")
+        raise SystemExit("Usage: jobpilot [run|login|web|learn|db-info|feeds-check|interviews-import|hh-auth|hh-whoami|hh-search|hh-run|hh-remind|hh-refresh|hh-explain|hh-chats] [account]")
 
 
 if __name__ == "__main__":

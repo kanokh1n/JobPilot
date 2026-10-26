@@ -15,3 +15,6 @@ data/*
 data/letters/*
 !data/letters/.gitkeep
 !data/letters/*.example.txt
+
+# GoLearn checkout copied in by deploy.sh
+golearn/src/

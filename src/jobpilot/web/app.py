@@ -57,13 +57,10 @@ class Site:
         return f"{expires}.{self._sign(expires)}"
 
     def valid_token(self, token: str | None) -> bool:
-        if not token or "." not in token:
-            return False
-        expires, sig = token.split(".", 1)
-        return hmac.compare_digest(sig, self._sign(expires)) and expires.isdigit() and int(expires) > time.time()
+        return valid_token(self.secret, token)
 
     def _sign(self, value: str) -> str:
-        return hmac.new(self.secret, value.encode(), hashlib.sha256).hexdigest()
+        return _sign(self.secret, value)
 
     # --- login throttling ---
 
@@ -80,11 +77,22 @@ class Site:
         return load_accounts(self.accounts_path, None if file_only else self.db)
 
 
+def _sign(secret: bytes, value: str) -> str:
+    return hmac.new(secret, value.encode(), hashlib.sha256).hexdigest()
+
+
+def valid_token(secret: bytes, token: str | None) -> bool:
+    if not token or "." not in token:
+        return False
+    expires, sig = token.split(".", 1)
+    return hmac.compare_digest(sig, _sign(secret, expires)) and expires.isdigit() and int(expires) > time.time()
+
+
 SITE = web.AppKey("site", Site)
 TEMPLATES = web.AppKey("templates", jinja2.Environment)
 
 
-def _secret(data_dir: Path) -> bytes:
+def load_secret(data_dir: Path) -> bytes:
     """Kept in the data folder so sessions survive a restart; never in the repository."""
     path = data_dir / "web_secret"
     if not path.exists():
@@ -955,6 +963,12 @@ async def api_feed_verdict(request: web.Request) -> web.Response:
     return web.json_response({"verdict": value})
 
 
+async def learn(request: web.Request) -> web.Response:
+    """GoLearn is served by `jobpilot learn` on its own port of the same host."""
+    port = os.environ.get("LEARN_PUBLISH", "7070").rsplit(":", 1)[-1]
+    raise web.HTTPFound(f"{request.scheme}://{request.url.host}:{port}/")
+
+
 async def api_last_event(request: web.Request) -> web.Response:
     return web.json_response({"id": queries.last_event_id(request.app[SITE].db.conn)})
 
@@ -980,6 +994,7 @@ def build_app(site: Site) -> web.Application:
         web.get("/stats", old_stats),
         web.get("/telegram", old_telegram),
         web.get("/feeds", old_feeds),
+        web.get("/learn", learn),
         web.get("/settings", settings_page),
         web.get(r"/settings/{section:general|captcha|telegram|feeds}", settings_page),
         web.get("/settings/{section:hh}/{name}", settings_page),
@@ -1015,7 +1030,7 @@ def main() -> None:
     site = Site(
         db=Database(cfg.db_path),
         password=password,
-        secret=_secret(cfg.data_dir),
+        secret=load_secret(cfg.data_dir),
         tz=cfg.tz,
         accounts_path=cfg.accounts_path,
         session_hours=int(os.environ.get("WEB_SESSION_HOURS", "24")),
