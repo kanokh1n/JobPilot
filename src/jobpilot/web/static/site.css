@@ -347,6 +347,20 @@ pre.letter { white-space: pre-wrap; font: inherit; background: var(--soft); padd
 .iv-form label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 .iv-form input, .iv-form select, .iv-form textarea { width: 100%; color: var(--text); font-size: 15px; }
 .iv-form .actions { justify-content: space-between; }
+.bg-day { display: grid; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.bg-day:first-of-type { padding-top: 0; }
+.bg-day-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.bg-day-h b { font: 400 18px/1.2 var(--display); font-variant-numeric: lining-nums tabular-nums; }
+.bg-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+.bg-row > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.bg-sum { white-space: nowrap; text-align: right; font-variant-numeric: lining-nums tabular-nums; }
+.bg-sum.in { color: var(--offer); }
+.bg-total { border-top: 1px solid var(--line); padding-top: 8px; font-weight: 600; }
+.bg-cat { display: grid; gap: 4px; }
+.bg-bar { height: 6px; background: var(--soft); overflow: hidden; }
+.bg-bar i { display: block; height: 100%; background: var(--accent); min-width: 2px; }
+.bg-note { margin-top: 10px; }
+@media (max-width: 560px) { .bg-row { flex-wrap: wrap; gap: 0 16px; } .bg-sum { white-space: normal; } }
 @media (max-width: 760px) {
   .cal-layout { grid-template-columns: 1fr; }
   .cal .cell { min-height: 56px; padding: 2px; }

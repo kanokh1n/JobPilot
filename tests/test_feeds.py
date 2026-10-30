@@ -321,7 +321,7 @@ def test_v4_database_gets_the_feed_table(tmp_path):
     conn.commit()
     conn.close()
     db = Database(path)
-    assert db.conn.execute("PRAGMA user_version").fetchone()[0] == VERSION == 5
+    assert db.conn.execute("PRAGMA user_version").fetchone()[0] == VERSION == 6
     assert db.conn.execute("SELECT COUNT(*) FROM feed_jobs").fetchone()[0] == 0
     assert (tmp_path / "old.db.v4.bak").exists()
 
