@@ -191,6 +191,51 @@ CREATE INDEX feed_jobs_unsent ON feed_jobs (sent, matched)
 """
 
 
+# v6: the budget, written by `python -m jobpilot.budget` and shown on /budget; amount is always AMD.
+V6 = """
+CREATE TABLE budget_tx (
+    id TEXT PRIMARY KEY,
+    type TEXT NOT NULL CHECK (type IN ('expense', 'income')),
+    amount REAL NOT NULL,
+    category TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    date TEXT NOT NULL,                         -- YYYY-MM-DD
+    created_at TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT '',
+    orig_amount REAL,
+    orig_currency TEXT
+);
+CREATE INDEX budget_tx_date ON budget_tx (date);
+CREATE TABLE budget_accounts (
+    name TEXT PRIMARY KEY,
+    amount REAL NOT NULL,
+    currency TEXT NOT NULL,
+    updated TEXT NOT NULL
+);
+CREATE TABLE budget_categories (
+    type TEXT NOT NULL CHECK (type IN ('expense', 'income')),
+    name TEXT NOT NULL,
+    sort INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (type, name)
+);
+CREATE TABLE budget_recurring (
+    id TEXT PRIMARY KEY,
+    type TEXT NOT NULL CHECK (type IN ('expense', 'income')),
+    amount REAL NOT NULL,
+    currency TEXT NOT NULL,
+    category TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    day INTEGER NOT NULL,
+    start_month TEXT NOT NULL,                  -- YYYY-MM
+    active INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE budget_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL                         -- JSON
+)
+"""
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -244,8 +289,12 @@ def _v5(conn: sqlite3.Connection) -> None:
     _run(conn, V5)
 
 
+def _v6(conn: sqlite3.Connection) -> None:
+    _run(conn, V6)
+
+
 # Index + 1 is the version a step brings the file to.
-STEPS: list[Callable[[sqlite3.Connection], None]] = [_v1, _v2, _v3, _v4, _v5]
+STEPS: list[Callable[[sqlite3.Connection], None]] = [_v1, _v2, _v3, _v4, _v5, _v6]
 VERSION = len(STEPS)
 
 

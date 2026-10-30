@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Бюджет · JobPilot{% endblock %}
+{% block body %}
+<div class="cal-head">
+  <h1>Бюджет</h1>
+  <nav class="cal-nav">
+    <a href="/budget?month={{ prev }}" aria-label="предыдущий месяц">←</a>
+    <b>{{ title }}</b>
+    <a href="/budget?month={{ next }}" aria-label="следующий месяц">→</a>
+    <a class="small" href="/budget?month={{ this }}">сегодня</a>
+  </nav>
+</div>
+
+<div class="nums">
+  {% if v.opening %}<div><b>{{ money(v.opening) }}<small> ֏</small></b><span class="cap">было в начале</span></div>
+  {% endif %}
+  <div><b>{{ money(v.expense) }}<small> ֏</small></b><span class="cap">расходы</span></div>
+  {% if v.transfers %}<div><b>{{ money(v.transfers) }}<small> ֏</small></b><span class="cap">на свои счета</span></div>
+  {% endif %}
+  <div><b>{{ money(v.income) }}<small> ֏</small></b><span class="cap">доходы</span></div>
+  <div><b>{% if v.left < 0 %}−{% endif %}{{ money(v.left | abs) }}<small> ֏</small></b><span class="cap">остаток</span></div>
+</div>
+
+<div class="cal-layout">
+<div class="sections">
+<section class="panel">
+  <h3>Операции</h3>
+  {% for d in v.days %}
+  <div class="bg-day">
+    <div class="bg-day-h"><b>{{ d.date.strftime('%d.%m') }}</b>{% if d.spent %}<span class="muted small">−{{ money(d.spent) }} ֏</span>{% endif %}</div>
+    <ul class="changes">
+      {% for t in d.rows %}
+      <li class="bg-row">
+        <span>{{ t.note or t.category }}{% if t.note %} <span class="muted small">· {{ t.category }}</span>{% endif %}</span>
+        <span class="bg-sum{{ ' in' if t.type == 'income' }}">{{ '+' if t.type == 'income' else '−' }}{{ money(t.amount) }} ֏{% if t.orig_currency %}<span class="muted small"> {{ money(t.orig_amount) }} {{ t.orig_currency }}</span>{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% else %}
+  <p class="muted">За этот месяц операций нет.</p>
+  {% endfor %}
+</section>
+{% if v.categories %}
+<section class="panel">
+  <h3>Расходы по категориям</h3>
+  <ul class="changes">
+    {% for c in v.categories %}
+    <li class="bg-cat">
+      <div class="bg-row"><span>{{ c.name }}</span><span class="bg-sum">{{ money(c.amount) }} ֏ <span class="muted small">{{ c.share }}%</span></span></div>
+      <div class="bg-bar"><i style="width: {{ c.width }}%"></i></div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+</div>
+
+<div class="sections">
+<section class="panel">
+  <h3>Счета</h3>
+  <ul class="changes">
+    {% for a in v.accounts %}
+    <li class="bg-row"><span>{{ a.name }}<span class="muted small"> на {{ a.updated[8:10] }}.{{ a.updated[5:7] }}</span></span>
+      <span class="bg-sum">{{ money(a.amount) }} {{ a.currency }}{% if a.currency != 'AMD' %}<span class="muted small"> ≈ {{ money(a.amd | round) }} ֏</span>{% endif %}</span></li>
+    {% else %}
+    <li class="muted">Счетов пока нет.</li>
+    {% endfor %}
+    {% if v.accounts %}<li class="bg-row bg-total"><span>Всего</span><span class="bg-sum">≈ {{ money(v.accounts_total | round) }} ֏</span></li>{% endif %}
+  </ul>
+</section>
+{% if v.planned %}
+<section class="panel">
+  <h3>По плану</h3>
+  <ul class="changes">
+    {% for p in v.planned %}
+    <li class="bg-row"><span>{{ p.date.strftime('%d.%m') }} · {{ p.note or p.category }}</span>
+      <span class="bg-sum{{ ' in' if p.type == 'income' }}">{{ '+' if p.type == 'income' else '−' }}{{ money(p.amount) }} {{ p.currency }}{% if p.currency != 'AMD' %}<span class="muted small"> ≈ {{ money(p.amd | round) }} ֏</span>{% endif %}</span></li>
+    {% endfor %}
+    <li class="bg-row bg-total"><span>Итого по плану</span><span class="bg-sum">+{{ money(v.planned_income | round) }} / −{{ money(v.planned_expense | round) }} ֏</span></li>
+  </ul>
+  <p class="muted small bg-note">В итоги месяца не входит, пока операция не записана.</p>
+</section>
+{% endif %}
+</div>
+</div>
+{% endblock %}

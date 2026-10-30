@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 import jinja2
 from aiohttp import web
 
+from ..budget import store as budget
 from ..config import Config
 from ..core import interviews, stages
 from ..core.db import Database
@@ -129,6 +130,7 @@ def _templates(tz: str) -> jinja2.Environment:
     env.filters["local"] = local
     env.filters["plural"] = plural
     env.globals["bar_path"] = charts.bar_path
+    env.globals["money"] = budget.money
     env.globals.update(
         LABELS=stages.LABELS,
         STAGE_ORDER=queries.STAGE_ORDER,
@@ -454,6 +456,19 @@ def _month(value: str | None, today: date) -> date:
         return date(int(year), int(month), 1)
     except ValueError:
         return today.replace(day=1)
+
+
+async def budget_page(request: web.Request) -> web.Response:
+    site: Site = request.app[SITE]
+    today = datetime.now(ZoneInfo(site.tz)).date()
+    first = _month(request.query.get("month"), today)
+    nxt = (first + timedelta(days=32)).replace(day=1)
+    prev = (first - timedelta(days=1)).replace(day=1)
+    return _render(
+        request, "budget.html",
+        v=budget.month_view(site.db.conn, first, today), title=f"{MONTHS[first.month - 1]} {first.year}",
+        prev=prev.strftime("%Y-%m"), next=nxt.strftime("%Y-%m"), this=today.strftime("%Y-%m"),
+    )
 
 
 async def calendar_page(request: web.Request) -> web.Response:
@@ -994,6 +1009,7 @@ def build_app(site: Site) -> web.Application:
         web.get("/stats", old_stats),
         web.get("/telegram", old_telegram),
         web.get("/feeds", old_feeds),
+        web.get("/budget", budget_page),
         web.get("/learn", learn),
         web.get("/settings", settings_page),
         web.get(r"/settings/{section:general|captcha|telegram|feeds}", settings_page),
