@@ -16,11 +16,13 @@ from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 import jinja2
+import markupsafe
 from aiohttp import web
 
 from ..config import Config
 from ..core import interviews, stages
 from ..core.db import Database
+from ..core.links import linkify
 from ..feeds import sources as feed_sources
 from ..hh import accounts as hh_accounts
 from ..hh.accounts import load_accounts
@@ -128,6 +130,7 @@ def _templates(tz: str) -> jinja2.Environment:
 
     env.filters["local"] = local
     env.filters["plural"] = plural
+    env.filters["linkify"] = lambda text: markupsafe.Markup(linkify(str(text)))
     env.globals["bar_path"] = charts.bar_path
     env.globals.update(
         LABELS=stages.LABELS,

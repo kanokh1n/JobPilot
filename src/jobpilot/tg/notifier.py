@@ -5,6 +5,7 @@ from pathlib import Path
 
 from aiogram.types import FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup, LinkPreviewOptions
 
+from ..core.links import linkify
 from ..db import Database, FeedJob, Post
 from ..feeds.sources import country_name
 
@@ -66,14 +67,14 @@ def format_feed_job(job: FeedJob, source_name: str) -> str:
     if len(text) > PREVIEW_CHARS:
         text = text[:PREVIEW_CHARS].rstrip() + "…"
     parts = [_feed_head(job), text, f"{source_name} ({country_name(job.country)})\n{job.url}"]
-    return "\n\n".join(p for p in parts if p)
+    return linkify("\n\n".join(p for p in parts if p), new_tab=False)
 
 
 def feed_chunks(jobs: list[FeedJob], start: int = 1) -> list[str]:
     chunks: list[str] = []
     current = ""
     for number, job in enumerate(jobs, start):
-        entry = f"{number}. {_feed_head(job)[:150]}\n{job.url}\n\n"
+        entry = linkify(f"{number}. {_feed_head(job)[:150]}\n{job.url}", new_tab=False) + "\n\n"
         if current and len(current) + len(entry) > MESSAGE_LIMIT:
             chunks.append(current.rstrip())
             current = ""
@@ -107,7 +108,7 @@ class Notifier:
     async def send_feed_job(self, job: FeedJob, source_name: str) -> None:
         await self._bot.send_message(
             self._owner_id, format_feed_job(job, source_name), reply_markup=feed_keyboard(job.id),
-            link_preview_options=NO_PREVIEW,
+            link_preview_options=NO_PREVIEW, parse_mode="HTML",
         )
         self._db.feed_mark_sent([job.id])
 
@@ -121,7 +122,7 @@ class Notifier:
             return
         await self._bot.send_message(self._owner_id, f"{source_name}: новых вакансий {len(jobs)}")
         for chunk in feed_chunks(jobs):
-            await self._bot.send_message(self._owner_id, chunk, link_preview_options=NO_PREVIEW)
+            await self._bot.send_message(self._owner_id, chunk, link_preview_options=NO_PREVIEW, parse_mode="HTML")
         self._db.feed_mark_sent([j.id for j in jobs])
 
     async def send_digest(self) -> int:
@@ -139,6 +140,6 @@ class Notifier:
         for country, group in by_country.items():
             await self._bot.send_message(self._owner_id, f"С сайтов вакансий, {country_name(country)}: {len(group)}")
             for chunk in feed_chunks(group):
-                await self._bot.send_message(self._owner_id, chunk, link_preview_options=NO_PREVIEW)
+                await self._bot.send_message(self._owner_id, chunk, link_preview_options=NO_PREVIEW, parse_mode="HTML")
             self._db.feed_mark_sent([j.id for j in group])
         return len(posts) + len(jobs)

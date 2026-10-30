@@ -2,6 +2,7 @@ import asyncio
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from jobpilot.core.links import linkify
 from jobpilot.db import Database
 from jobpilot.hirify.client import HirifyError
 from jobpilot.hirify.worker import Settings, hirify_pass
@@ -135,3 +136,12 @@ def test_vacancies_beyond_the_news_pages_are_listed_quietly(tmp_path):
     s = run(db, client, Settings(profile_id=1, news_pages=2))
     assert [j.title for j in s.listed] == ["Go 1", "Go 2"] and [j.title for j in s.archived] == ["Go 4"]
     assert s.applied == 1 and client.applied[0][0] == "3-go"  # direct vacancies deep in the list still get applied to
+
+
+def test_links_in_a_summary_become_clickable():
+    text = "Откликнуться: https://t.me/hr_anna, mailto:hr@acme.io\nGo <b>, Hirify: https://hirify.me/v/go-dev."
+    out = linkify(text)
+    assert '<a href="https://t.me/hr_anna" target="_blank" rel="noopener">https://t.me/hr_anna</a>, ' in out
+    assert '<a href="mailto:hr@acme.io" target="_blank" rel="noopener">hr@acme.io</a>' in out
+    assert "Go &lt;b&gt;" in out and out.endswith('">https://hirify.me/v/go-dev</a>.')
+    assert linkify("https://x.io/a?b=1&c=2", new_tab=False) == '<a href="https://x.io/a?b=1&amp;c=2">https://x.io/a?b=1&amp;c=2</a>'

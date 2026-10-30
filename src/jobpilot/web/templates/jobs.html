@@ -91,7 +91,7 @@
     <td class="when">{{ r.at | local }}</td>
     {% if tab.kind == 'all' %}<td class="from"><span class="src {{ r.kind }}">{{ 'Телеграм' if r.kind == 'tg' else country_name(r.src | upper) }}</span></td>{% endif %}
     <td class="what">
-      {% if r.body %}<details><summary class="title">{{ r.title }}</summary><div class="body">{{ r.body | truncate(1500) }}</div></details>
+      {% if r.body %}<details><summary class="title">{{ r.title }}</summary><div class="body">{{ r.body | truncate(1500) | linkify }}</div></details>
       {% else %}<span class="title">{{ r.title }}</span>{% endif %}
       <span class="sub">{% if r.kind == 'tg' %}{{ r.sub }}{% else %}{{ r.sub }}{{ ' · ' if r.sub and r.place }}{{ r.place }}{{ ' · ' if r.sub or r.place }}{{ feed_names.get(r.origin, r.origin) }}{% endif %}</span>
     </td>
