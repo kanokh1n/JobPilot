@@ -360,7 +360,16 @@ pre.letter { white-space: pre-wrap; font: inherit; background: var(--soft); padd
 .bg-bar { height: 6px; background: var(--soft); overflow: hidden; }
 .bg-bar i { display: block; height: 100%; background: var(--accent); min-width: 2px; }
 .bg-note { margin-top: 10px; }
-@media (max-width: 560px) { .bg-row { flex-wrap: wrap; gap: 0 16px; } .bg-sum { white-space: normal; } }
+.bg-form { display: grid; gap: 12px; }
+.bg-form h3 { margin: 0; }
+.bg-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px 18px; }
+.bg-fields label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); min-width: 0; }
+.bg-fields label[hidden] { display: none; }
+.bg-fields input, .bg-fields select { width: 100%; min-width: 0; font-size: 15px; }
+.bg-fields .bg-wide { grid-column: 1 / -1; }
+.bg-acts { display: block; font-size: 12px; }
+.bg-acts button { color: var(--muted); }
+@media (max-width: 560px) { .bg-row { flex-wrap: wrap; gap: 0 16px; } .bg-sum { white-space: normal; margin-left: auto; } }
 @media (max-width: 760px) {
   .cal-layout { grid-template-columns: 1fr; }
   .cal .cell { min-height: 56px; padding: 2px; }

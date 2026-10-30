@@ -220,3 +220,76 @@ def test_budget_tx_refuses_a_wrong_type_at_the_database_too(conn):
     with pytest.raises(sqlite3.IntegrityError):
         conn.execute("INSERT INTO budget_tx (id, type, amount, category, date, created_at)"
                      " VALUES ('x', 'nope', 1, 'c', '2026-10-30', 'now')")
+
+
+def _form(**over):
+    return {"type": "expense", "amount": 1500, "currency": "AMD", "category": "Продукты", "note": "вода",
+            "date": "2026-10-30", **over}
+
+
+def test_form_converts_a_foreign_amount(conn):
+    tx_id = store.save_form(conn, _form(amount=10, currency="usd"))
+    row = conn.execute("SELECT * FROM budget_tx WHERE id = ?", (tx_id,)).fetchone()
+    assert (row["amount"], row["orig_amount"], row["orig_currency"], row["source"]) == (3628, 10, "USD", "site")
+
+
+def test_form_edit_keeps_id_and_source_and_clears_the_foreign_amount(conn):
+    store.upsert_tx(conn, [_tx(source="claude", orig_amount=9, orig_currency="USD")])
+    assert store.save_form(conn, _form(amount=2000), "r1") == "r1"
+    row = conn.execute("SELECT * FROM budget_tx WHERE id = 'r1'").fetchone()
+    assert (row["amount"], row["source"], row["orig_currency"]) == (2000, "claude", None)
+    with pytest.raises(LookupError):
+        store.save_form(conn, _form(), "missing")
+
+
+def test_form_makes_a_new_category_only_when_the_rest_is_valid(conn):
+    with pytest.raises(store.BudgetError):
+        store.save_form(conn, _form(category="__new__", new_category="Кот", amount=0))
+    assert "Кот" not in store.month_view(conn, OCT, TODAY)["category_names"]["expense"]
+    with pytest.raises(store.BudgetError):
+        store.save_form(conn, _form(category="__new__", new_category=" "))
+    store.save_form(conn, _form(category="__new__", new_category="Кот"))
+    names = store.month_view(conn, OCT, TODAY)["category_names"]
+    assert "Кот" in names["expense"] and "Кот" not in names["income"]
+    store.save_form(conn, _form(category="__new__", new_category="Кот"))
+    assert conn.execute("SELECT COUNT(*) FROM budget_categories WHERE name = 'Кот'").fetchone()[0] == 1
+
+
+def test_form_refuses_an_unknown_currency(conn):
+    with pytest.raises(store.BudgetError, match="валюта"):
+        store.save_form(conn, _form(currency="EUR"))
+
+
+def test_site_adds_edits_and_deletes(tmp_path):
+    async def scenario(client, db):
+        assert (await client.post("/api/budget/tx", json=_form())).status == 401
+        await client.post("/login", data={"password": PASSWORD, "next": "/"})
+        r = await client.post("/api/budget/tx", data="x", headers={"Content-Type": "text/plain"})
+        assert r.status == 415 or r.status == 400
+        tx_id = (await (await client.post("/api/budget/tx", json=_form())).json())["id"]
+        r = await client.post(f"/api/budget/tx/{tx_id}", json=_form(amount=2500, note="сок"))
+        assert r.status == 200
+        row = db.conn.execute("SELECT * FROM budget_tx WHERE id = ?", (tx_id,)).fetchone()
+        assert (row["amount"], row["note"]) == (2500, "сок")
+        assert (await client.post("/api/budget/tx/nope", json=_form())).status == 404
+        r = await client.post("/api/budget/tx", json=_form(category="Нет"))
+        assert r.status == 400
+        assert (await client.post(f"/api/budget/tx/{tx_id}/delete", json={})).status == 200
+        assert (await client.post(f"/api/budget/tx/{tx_id}/delete", json={})).status == 404
+        assert db.conn.execute("SELECT 1 FROM budget_tx WHERE id = ?", (tx_id,)).fetchone() is None
+
+    _page(tmp_path, scenario)
+
+
+def test_site_sets_a_balance(tmp_path):
+    async def scenario(client, db):
+        await client.post("/login", data={"password": PASSWORD, "next": "/"})
+        r = await client.post("/api/budget/account", json={"name": "Рублёвый счёт", "amount": 100})
+        assert r.status == 200
+        row = db.conn.execute("SELECT * FROM budget_accounts WHERE name = 'Рублёвый счёт'").fetchone()
+        assert (row["amount"], row["currency"]) == (100, "RUB")
+        assert (await client.post("/api/budget/account", json={"name": "Нет", "amount": 1})).status == 404
+        r = await client.post("/api/budget/account", json={"name": "Рублёвый счёт", "amount": "x"})
+        assert r.status == 400
+
+    _page(tmp_path, scenario)

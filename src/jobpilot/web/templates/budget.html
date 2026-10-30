@@ -23,6 +23,23 @@
 
 <div class="cal-layout">
 <div class="sections">
+<form class="panel bg-form" id="bg-form" data-categories='{{ v.category_names | tojson }}' data-today="{{ today }}">
+  <h3 id="bg-form-title">Добавить операцию</h3>
+  <div class="bg-fields">
+    <label>Тип<select name="type"><option value="expense">Расход</option><option value="income">Доход</option></select></label>
+    <label>Сумма<input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required></label>
+    <label>Валюта<select name="currency">{% for c in v.currencies %}<option>{{ c }}</option>{% endfor %}</select></label>
+    <label>Дата<input name="date" type="date" value="{{ today }}" required></label>
+    <label>Категория<select name="category"></select></label>
+    <label hidden>Новая категория<input name="new_category" maxlength="40"></label>
+    <label class="bg-wide">Комментарий<input name="note" maxlength="200"></label>
+  </div>
+  <div class="actions">
+    <button>Сохранить</button>
+    <button type="button" class="ghost" data-cancel hidden>Отмена</button>
+    <span class="error" hidden></span>
+  </div>
+</form>
 <section class="panel">
   <h3>Операции</h3>
   {% for d in v.days %}
@@ -30,9 +47,10 @@
     <div class="bg-day-h"><b>{{ d.date.strftime('%d.%m') }}</b>{% if d.spent %}<span class="muted small">−{{ money(d.spent) }} ֏</span>{% endif %}</div>
     <ul class="changes">
       {% for t in d.rows %}
-      <li class="bg-row">
+      <li class="bg-row" data-tx='{{ t | tojson }}'>
         <span>{{ t.note or t.category }}{% if t.note %} <span class="muted small">· {{ t.category }}</span>{% endif %}</span>
-        <span class="bg-sum{{ ' in' if t.type == 'income' }}">{{ '+' if t.type == 'income' else '−' }}{{ money(t.amount) }} ֏{% if t.orig_currency %}<span class="muted small"> {{ money(t.orig_amount) }} {{ t.orig_currency }}</span>{% endif %}</span>
+        <span class="bg-sum{{ ' in' if t.type == 'income' }}">{{ '+' if t.type == 'income' else '−' }}{{ money(t.amount) }} ֏{% if t.orig_currency %}<span class="muted small"> {{ money(t.orig_amount) }} {{ t.orig_currency }}</span>{% endif %}
+          <span class="bg-acts"><button type="button" class="link" data-edit>изменить</button> <button type="button" class="link" data-delete>удалить</button></span></span>
       </li>
       {% endfor %}
     </ul>
@@ -61,8 +79,9 @@
   <h3>Счета</h3>
   <ul class="changes">
     {% for a in v.accounts %}
-    <li class="bg-row"><span>{{ a.name }}<span class="muted small"> на {{ a.updated[8:10] }}.{{ a.updated[5:7] }}</span></span>
-      <span class="bg-sum">{{ money(a.amount) }} {{ a.currency }}{% if a.currency != 'AMD' %}<span class="muted small"> ≈ {{ money(a.amd | round) }} ֏</span>{% endif %}</span></li>
+    <li class="bg-row" data-account="{{ a.name }}" data-amount="{{ a.amount }}"><span>{{ a.name }}<span class="muted small"> на {{ a.updated[8:10] }}.{{ a.updated[5:7] }}</span></span>
+      <span class="bg-sum">{{ money(a.amount) }} {{ a.currency }}{% if a.currency != 'AMD' %}<span class="muted small"> ≈ {{ money(a.amd | round) }} ֏</span>{% endif %}
+        <span class="bg-acts"><button type="button" class="link" data-balance>изменить</button></span></span></li>
     {% else %}
     <li class="muted">Счетов пока нет.</li>
     {% endfor %}

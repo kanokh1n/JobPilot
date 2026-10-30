@@ -4,12 +4,14 @@ import calendar
 import json
 import math
 import sqlite3
+import uuid
 from datetime import date, datetime, timezone
 
 DEFAULT_SETTINGS = {"currency": "AMD", "rates": {"RUB": 4.24, "USD": 362.83}}
 TYPES = ("expense", "income")
 TRANSFERS = "Переводы на свои счета"
 OPENING = "Начальный остаток"
+NEW_CATEGORY = "__new__"
 TABLES = ("budget_tx", "budget_accounts", "budget_categories", "budget_recurring", "budget_settings")
 
 
@@ -103,6 +105,37 @@ def upsert_tx(conn: sqlite3.Connection, items) -> int:
     return len(rows)
 
 
+def save_form(conn: sqlite3.Connection, body: dict, tx_id: str | None = None) -> str:
+    """One operation from the site: the amount in any known currency, optionally in a category made on the spot."""
+    row = conn.execute("SELECT source FROM budget_tx WHERE id = ?", (tx_id,)).fetchone() if tx_id else None
+    if tx_id and not row:
+        raise LookupError(tx_id)
+    kind = body.get("type")
+    category = _text(body, "category")
+    is_new = category == NEW_CATEGORY
+    if is_new:
+        category = _text(body, "new_category")[:40]
+        if not category:
+            raise BudgetError("Укажите название новой категории")
+    rates = settings(conn)["rates"]
+    currency = _text(body, "currency", "AMD").upper()
+    if currency != "AMD" and currency not in rates:
+        raise BudgetError(f"Неизвестная валюта {currency}")
+    amount = _amount(body.get("amount"), "Сумма")
+    item = {"id": tx_id or f"web-{uuid.uuid4().hex}", "type": kind, "amount": round(to_amd(amount, currency, rates)),
+            "category": category, "note": _text(body, "note")[:200], "date": body.get("date"),
+            "source": row["source"] if row else "site"}
+    if currency != "AMD":
+        item.update(orig_amount=amount, orig_currency=currency)
+    known = {(r["type"], r["name"]) for r in conn.execute("SELECT type, name FROM budget_categories")}
+    _clean_tx(item, known | {(kind, category)})
+    if is_new and (kind, category) not in known:
+        conn.execute("INSERT INTO budget_categories (type, name, sort) SELECT ?, ?, COALESCE(MAX(sort), 0) + 1"
+                     " FROM budget_categories WHERE type = ?", (kind, category, kind))
+    upsert_tx(conn, [item])
+    return item["id"]
+
+
 def delete_tx(conn: sqlite3.Connection, tx_id: str) -> None:
     if not conn.execute("DELETE FROM budget_tx WHERE id = ?", (tx_id,)).rowcount:
         raise BudgetError(f"no operation with id {tx_id!r}")
@@ -168,7 +201,7 @@ def month_view(conn: sqlite3.Connection, first: date, today: date) -> dict:
     days: dict[str, dict] = {}
     for r in rows:
         day = days.setdefault(r["date"], {"date": date.fromisoformat(r["date"]), "spent": 0, "rows": []})
-        day["rows"].append(r)
+        day["rows"].append(dict(r))
         if r["type"] == "expense" and r["category"] != TRANSFERS:
             day["spent"] += r["amount"]
 
@@ -183,5 +216,7 @@ def month_view(conn: sqlite3.Connection, first: date, today: date) -> dict:
         "planned": planned,
         "planned_income": sum(p["amd"] for p in planned if p["type"] == "income"),
         "planned_expense": sum(p["amd"] for p in planned if p["type"] == "expense"),
-        "rates": rates,
+        "rates": rates, "currencies": ["AMD", *rates],
+        "category_names": {t: [r["name"] for r in conn.execute(
+            "SELECT name FROM budget_categories WHERE type = ? ORDER BY sort, name", (t,))] for t in TYPES},
     }
