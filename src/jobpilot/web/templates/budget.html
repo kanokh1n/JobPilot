@@ -12,6 +12,8 @@
 </div>
 
 <div class="nums">
+  {% if v.carried %}<div><b>{% if v.carried < 0 %}−{% endif %}{{ money(v.carried | abs | round(2)) }}<small> ֏</small></b><span class="cap">с прошлого месяца</span></div>
+  {% endif %}
   {% if v.opening %}<div><b>{{ money(v.opening) }}<small> ֏</small></b><span class="cap">было в начале</span></div>
   {% endif %}
   <div><b>{{ money(v.expense) }}<small> ֏</small></b><span class="cap">расходы</span></div>

@@ -180,10 +180,20 @@ def _planned(conn: sqlite3.Connection, first: date, rates: dict) -> list[dict]:
              "amd": to_amd(r["amount"], r["currency"], rates)} for r in rows]
 
 
+def carried_over(conn: sqlite3.Connection, first: date) -> float:
+    """What all earlier months left: their income minus everything spent or moved to other accounts."""
+    row = conn.execute(
+        "SELECT COALESCE(SUM(CASE type WHEN 'income' THEN amount ELSE -amount END), 0) FROM budget_tx WHERE date < ?",
+        (first.isoformat(),),
+    ).fetchone()
+    return row[0]
+
+
 def month_view(conn: sqlite3.Connection, first: date, today: date) -> dict:
     """What the /budget page shows. Planned items stay outside the totals and are never written as operations."""
     rates = settings(conn)["rates"]
     rows = month_tx(conn, first)
+    carried = carried_over(conn, first)
     spending = [r for r in rows if r["type"] == "expense" and r["category"] != TRANSFERS]
     expense = sum(r["amount"] for r in spending)
     transfers = sum(r["amount"] for r in rows if r["type"] == "expense" and r["category"] == TRANSFERS)
@@ -209,8 +219,8 @@ def month_view(conn: sqlite3.Connection, first: date, today: date) -> dict:
                 for r in conn.execute("SELECT * FROM budget_accounts ORDER BY rowid")]
     planned = _planned(conn, first, rates) if first >= today.replace(day=1) else []
     return {
-        "expense": expense, "transfers": transfers, "income": income, "opening": opening,
-        "left": opening + income - expense - transfers,
+        "expense": expense, "transfers": transfers, "income": income, "opening": opening, "carried": carried,
+        "left": carried + opening + income - expense - transfers,
         "categories": categories, "days": list(days.values()),
         "accounts": accounts, "accounts_total": sum(a["amd"] for a in accounts),
         "planned": planned,

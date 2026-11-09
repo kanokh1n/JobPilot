@@ -293,3 +293,23 @@ def test_site_sets_a_balance(tmp_path):
         assert r.status == 400
 
     _page(tmp_path, scenario)
+
+
+def test_november_starts_with_what_october_left(conn):
+    assert store.carried_over(conn, OCT) == 0
+    nov = store.month_view(conn, date(2026, 11, 1), TODAY)
+    assert (nov["carried"], nov["income"], nov["left"]) == (507381, 0, 507381)
+    store.upsert_tx(conn, [_tx(id="n1", date="2026-11-02", amount=1000)])
+    assert store.month_view(conn, date(2026, 11, 1), TODAY)["left"] == 506381
+    assert store.month_view(conn, date(2026, 12, 1), TODAY)["carried"] == 506381
+    assert store.month_view(conn, OCT, TODAY)["left"] == 507381
+
+
+def test_page_shows_the_carried_over_sum(tmp_path):
+    async def scenario(client, db):
+        await client.post("/login", data={"password": PASSWORD, "next": "/"})
+        text = await (await client.get("/budget?month=2026-11")).text()
+        assert "с прошлого месяца" in text and "507\u00a0381" in text
+        assert "с прошлого месяца" not in await (await client.get("/budget?month=2026-10")).text()
+
+    _page(tmp_path, scenario)
