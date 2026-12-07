@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Вопросы · Менторинг{% endblock %}
+{% block body %}
+<div class="ov-head">
+  <h1 class="page-h">Вопросы{% if stage is not none %} <em>этап {{ stage }}</em>{% endif %}</h1>
+  <a class="btn" href="/mentoring/questions/new{% if topic_id %}?topic={{ topic_id }}{% endif %}">+ Вопрос</a>
+</div>
+<nav class="tabs" aria-label="Этапы">
+  <a href="/mentoring/questions" {% if stage is none %}class="on"{% endif %}>Все<sup>{{ total }}</sup></a>
+  {% for s in STAGES %}<a href="/mentoring/questions?stage={{ s.n }}" title="{{ s.title }}" {% if stage == s.n %}class="on"{% endif %}>{{ s.n }}<sup>{{ stage_counts.get(s.n, 0) }}</sup></a>{% endfor %}
+</nav>
+<form class="filters" method="get" action="/mentoring/questions">
+  {% if stage is not none %}<input type="hidden" name="stage" value="{{ stage }}">{% endif %}
+  <select name="topic" onchange="this.form.submit()">
+    <option value="">все темы</option>
+    {% for t in topics if stage is none or t.stage == stage %}<option value="{{ t.id }}" {% if t.id == topic_id %}selected{% endif %}>{{ t.stage }} · {{ t.title }}</option>{% endfor %}
+  </select>
+  <input type="search" name="q" value="{{ text }}" placeholder="поиск по вопросу, ответу, коду">
+  <button class="ghost">Найти</button>
+</form>
+
+<ol class="qlist bank">
+{% for q in rows %}
+  {% if loop.first or loop.previtem.topic_id != q.topic_id %}<li class="topic-h"><h3><span class="stage-n">{{ q.stage }}</span> {{ q.topic_title }}</h3></li>{% endif %}
+  <li>
+    <div class="qhead">
+      <span class="tag lv-{{ q.level }}">{{ LEVELS[q.level] }}</span><span class="tag">{{ KINDS[q.kind] }}</span>
+      <a class="cap edit" href="/mentoring/questions/{{ q.id }}">править</a>
+    </div>
+    <p class="qtext">{{ q.text }}</p>
+    {% if q.code %}<pre class="code">{{ q.code }}</pre>{% endif %}
+    {% if q.answer %}<details class="answer"><summary>ответ</summary><p>{{ q.answer }}</p></details>{% endif %}
+  </li>
+{% else %}
+  <li class="muted">Ничего не нашлось.</li>
+{% endfor %}
+</ol>
+{% endblock %}

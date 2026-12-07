@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Входной тест · {{ row.name }}{% endblock %}
+{% block body %}
+<p class="crumbs"><a href="/mentoring/students/{{ row.id }}">← {{ row.name }}</a></p>
+<h1 class="page-h">Входной тест <em>{{ row.name }}</em></h1>
+
+{% if data.start_stage is not none %}
+<section class="panel result">
+  <div class="nums">
+    <div><b>{{ data.start_stage }}</b><span class="cap">стартовый этап · {{ STAGE_BY_N[data.start_stage].title }}</span></div>
+    {% for b in PLACEMENT %}
+    <div><b class="{{ 'pass' if scores[b.key] is not none and scores[b.key] >= PASS / 100 }}">{{ (scores[b.key] * 100) | round | int if scores[b.key] is not none else '—' }}{% if scores[b.key] is not none %}<small>%</small>{% endif %}</b><span class="cap">{{ b.key }} · {{ b.title }}</span></div>
+    {% endfor %}
+  </div>
+  <p class="muted small">Сохранено {{ data.updated_at | local }}. Кнопка ниже отметит темы этапов до {{ data.start_stage }} как «знает (входной тест)», если у них ещё нет статуса; потом любую можно поменять вручную.</p>
+  <p class="error" hidden></p>
+  <div class="actions"><button type="button" data-post="/api/mentoring/students/{{ row.id }}/placement/apply" data-body='{"stage": {{ data.start_stage }}}' data-go="/mentoring/students/{{ row.id }}">Начать с этапа {{ data.start_stage }}</button></div>
+</section>
+{% endif %}
+
+<p class="muted small">Как считается старт: блок пройден, если набрано от {{ PASS }}% (частично = половина балла). Первый непройденный блок задаёт этап. Блок, который ты пропустил, засчитывается, если пройден следующий. Всё пройдено: старт с этапа {{ ALL_PASSED_STAGE }}.</p>
+
+<form class="form placement" data-api="/api/mentoring/students/{{ row.id }}/placement">
+  <section class="panel">
+    <h3>A · Анкета</h3>
+    {% for key, text in SURVEY %}
+    <label>{{ text }} <textarea name="survey:{{ key }}" rows="2" maxlength="1000">{{ data.survey.get(key, '') }}</textarea></label>
+    {% endfor %}
+  </section>
+
+  {% for b in PLACEMENT %}
+  <section class="panel">
+    <h3>{{ b.key }} · {{ b.title }} <span class="muted small">не прошёл: старт с этапа {{ b.stage }}</span></h3>
+    <ol class="qlist">
+    {% for q in b.questions %}
+      <li>
+        <div class="qhead">
+          <span class="tag">{{ q.key }}</span>
+          <span class="marks">
+            <select name="mark:{{ q.key }}" class="mark-select">
+              <option value="">не спрашивал</option>
+              {% for k, v in MARKS.items() %}<option value="{{ k }}" {% if data.marks.get(q.key) == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+            </select>
+          </span>
+        </div>
+        <p class="qtext">{{ q.text }}</p>
+        {% if q.code %}<pre class="code">{{ q.code }}</pre>{% endif %}
+        <details class="answer"><summary>ответ</summary><p>{{ q.answer }}</p></details>
+      </li>
+    {% endfor %}
+    </ol>
+  </section>
+  {% endfor %}
+
+  <section class="panel">
+    <h3>Живая задача</h3>
+    <p class="muted small">Например: «посчитать частоту слов в тексте и вывести топ-3». Смотри не на синтаксис, а на то, как рассуждает, проверяет крайние случаи и как реагирует на подсказки.</p>
+    <label>Как справился <textarea name="task" rows="4" maxlength="4000">{{ data.task }}</textarea></label>
+  </section>
+
+  <p class="error" hidden></p>
+  <div class="actions"><button>Сохранить и посчитать старт</button></div>
+</form>
+{% endblock %}

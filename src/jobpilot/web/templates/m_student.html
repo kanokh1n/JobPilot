@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ row.name }} · Менторинг{% endblock %}
+{% block body %}
+<p class="crumbs"><a href="/mentoring">← ученики</a></p>
+<div class="ov-head">
+  <h1 class="page-h">{{ row.name }}{% if row.archived %} <em>в архиве</em>{% endif %}</h1>
+  <p class="muted">{{ row.goal }}{% if row.contact %} · {{ row.contact | linkify }}{% endif %}</p>
+</div>
+
+<div class="nums">
+  <div><b>{{ sum.share }}<small>%</small></b><span class="cap">{{ sum.done }} из {{ sum.total }} тем</span></div>
+  <div><b>{{ sum.stage if sum.stage is not none else '✓' }}</b><span class="cap">{% if sum.stage is not none %}этап · {{ STAGE_BY_N[sum.stage].title }}{% else %}план пройден{% endif %}</span></div>
+  <div><b>{{ sum.by_status.ready }}</b><span class="cap">ждут проверки</span></div>
+  <div><b>{{ sum.by_status.repeat }}</b><span class="cap">на повтор</span></div>
+  <p class="small">
+    {% if placement.start_stage is none %}<a href="/mentoring/students/{{ row.id }}/placement">Провести входной тест →</a>
+    {% else %}Входной тест: старт с этапа {{ placement.start_stage }}. <a href="/mentoring/students/{{ row.id }}/placement">Открыть</a>{% endif %}
+  </p>
+</div>
+
+<p class="muted small">Статус меняется прямо в таблице и сохраняется сразу. Когда ученик говорит «готов», ставь «готов к проверке»: тема появится в очереди на главной. На странице проверки видны вопросы с ответами, а итоговая оценка 4–5 закрывает тему, 3 и ниже возвращает её на повтор через две недели.</p>
+
+{% for s in stages %}
+<section class="panel stage-block{{ ' all-done' if s.done == s.topics | length }}">
+  <h3><span class="stage-n">{{ s.n }}</span> {{ s.stage.title if s.stage else 'Этап ' ~ s.n }} <span class="muted small">{{ s.done }} / {{ s.topics | length }}</span></h3>
+  <div class="scroll">
+  <table class="apps progress">
+    <thead><tr><th>Тема</th><th>Статус</th><th>Оценка</th><th>Где плавает</th><th>Повтор</th><th></th></tr></thead>
+    <tbody>
+    {% for x in s.topics %}
+    {% set p = x.p %}
+    {% set st = p.status if p else 'todo' %}
+    <tr data-save-url="/api/mentoring/students/{{ row.id }}/progress/{{ x.t.id }}" class="ms-{{ st }}">
+      <td class="topic"><b>{{ x.t.title }}</b>{% if x.t.level == 'middle' %} <span class="tag">middle</span>{% endif %}
+        {% if p and p.checked_on %}<span class="sub">проверено {{ p.checked_on[8:10] }}.{{ p.checked_on[5:7] }}</span>{% endif %}</td>
+      <td><select name="status" class="mstatus">{% for k, v in STATUSES.items() %}<option value="{{ k }}" {% if k == st %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></td>
+      <td><select name="score"><option value="">—</option>{% for n in range(1, 6) %}<option {% if p and p.score == n %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></td>
+      <td class="memo"><input class="field" name="weak" value="{{ p.weak if p else '' }}" placeholder="—" maxlength="2000"></td>
+      <td><input type="date" name="repeat_on" value="{{ p.repeat_on if p and p.repeat_on else '' }}" class="{{ 'late' if p and p.repeat_on and p.repeat_on <= today and st == 'repeat' }}"></td>
+      <td class="acts"><a href="/mentoring/students/{{ row.id }}/check/{{ x.t.id }}">проверка{% if x.questions %} · {{ x.questions }}{% endif %}</a></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endfor %}
+
+<details class="panel">
+  <summary class="cap">Данные ученика</summary>
+  <form class="form narrow" data-api="/api/mentoring/students/{{ row.id }}">
+    <div class="row">
+      <label>Имя <input name="name" value="{{ row.name }}" required maxlength="120"></label>
+      <label>Цель
+        <select name="goal">{% for k, v in GOALS.items() %}<option value="{{ k }}" {% if k == row.goal %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+      <label>Начало <input type="date" name="started" value="{{ row.started or '' }}"></label>
+    </div>
+    <label>Контакт <input name="contact" value="{{ row.contact }}" maxlength="200"></label>
+    <label>Заметки <textarea name="note" rows="4" maxlength="4000">{{ row.note }}</textarea></label>
+    <label class="check"><input type="checkbox" name="archived" {% if row.archived %}checked{% endif %}> В архиве <span class="muted small">(закончил или ушёл; прогресс сохраняется)</span></label>
+    <p class="muted small">Цель junior скрывает темы уровня middle (Kafka, gRPC, Kubernetes и т.п.).</p>
+    <p class="error" hidden></p>
+    <div class="actions">
+      <button>Сохранить</button>
+      <button type="button" class="danger" data-post="/api/mentoring/students/{{ row.id }}/delete" data-confirm="Удалить ученика вместе со всем прогрессом? Это не отменить." data-go="/mentoring">Удалить</button>
+    </div>
+  </form>
+</details>
+{% if row.note %}<section class="panel"><h3>Заметки</h3><p class="prewrap">{{ row.note }}</p></section>{% endif %}
+{% endblock %}

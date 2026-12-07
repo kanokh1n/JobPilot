@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Ученики · Менторинг{% endblock %}
+{% block body %}
+<div class="ov-head">
+  <h1 class="page-h">Ученики{% if archived %} <em>в архиве</em>{% endif %}</h1>
+  <div class="switch">
+    <a href="/mentoring" {% if not archived %}class="on"{% endif %}>Сейчас учатся</a><span class="sep">/</span>
+    <a href="/mentoring?archived=1" {% if archived %}class="on"{% endif %}>Архив{% if archived_count %} {{ archived_count }}{% endif %}</a>
+  </div>
+</div>
+
+{% if not archived %}
+<div class="nums">
+  <div><b>{{ cards | length }}</b><span class="cap">{{ cards | length | plural('ученик', 'ученика', 'учеников') }}</span></div>
+  <div><b>{{ queue.ready | length }}</b><span class="cap">ждут проверки</span></div>
+  <div><b>{{ queue.due | length }}</b><span class="cap">повторов за неделю</span></div>
+</div>
+
+{% if queue.ready or queue.due %}
+<div class="grid2">
+  <section class="att">
+    <h2>Готовы к проверке</h2>
+    {% for p in queue.ready %}
+    <a href="/mentoring/students/{{ p.student_id }}/check/{{ p.topic_id }}"><b>{{ p.stage }}</b><span>{{ p.student }} · {{ p.title }}</span><span class="go-to">проверить →</span></a>
+    {% else %}<p class="muted small">Никто не отметил тему как готовую.</p>{% endfor %}
+  </section>
+  <section class="att">
+    <h2>Повторить</h2>
+    {% for p in queue.due %}
+    <a href="/mentoring/students/{{ p.student_id }}/check/{{ p.topic_id }}"><b>{{ p.stage }}</b><span>{{ p.student }} · {{ p.title }}{% if p.weak %} <span class="muted small">— {{ p.weak }}</span>{% endif %}</span><span class="go-to{{ ' late' if p.repeat_on < today }}">{{ p.repeat_on[8:10] }}.{{ p.repeat_on[5:7] }}</span></a>
+    {% else %}<p class="muted small">На этой неделе повторов нет.</p>{% endfor %}
+  </section>
+</div>
+{% endif %}
+{% endif %}
+
+<section class="panel">
+  {% if cards %}
+  <div class="students">
+    {% for c in cards %}
+    {% set s = c.sum %}
+    <a class="student" href="/mentoring/students/{{ c.row.id }}">
+      <span class="who"><b>{{ c.row.name }}</b><span class="cap">{{ c.row.goal }}{% if c.row.started %} · с {{ c.row.started[8:10] }}.{{ c.row.started[5:7] }}.{{ c.row.started[:4] }}{% endif %}</span></span>
+      <span class="where">{% if s.stage is not none %}этап {{ s.stage }} · {{ STAGE_BY_N[s.stage].title }}{% else %}план пройден{% endif %}</span>
+      <span class="meter" title="{{ s.done }} из {{ s.total }}"><i style="width: {{ s.share }}%"></i></span>
+      <span class="share">{{ s.share }}%</span>
+      <span class="counts small muted">
+        {% if s.by_status.learning %}изучает {{ s.by_status.learning }} · {% endif %}
+        {% if s.by_status.ready %}<span class="hot">готов {{ s.by_status.ready }}</span> · {% endif %}
+        {% if s.by_status.repeat %}повтор {{ s.by_status.repeat }} · {% endif %}
+        {% if c.placement.start_stage is none %}входной тест не пройден{% else %}старт с этапа {{ c.placement.start_stage }}{% endif %}
+      </span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted">{{ 'В архиве пусто.' if archived else 'Пока нет учеников. Добавь первого ниже, потом пройдите с ним входной тест.' }}</p>
+  {% endif %}
+</section>
+
+{% if not archived %}
+<form class="panel form narrow" data-api="/api/mentoring/students">
+  <h3>Новый ученик</h3>
+  <div class="row">
+    <label>Имя <input name="name" required maxlength="120"></label>
+    <label>Цель
+      <select name="goal">{% for k, v in GOALS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+    <label>Начало <input type="date" name="started" value="{{ today }}"></label>
+  </div>
+  <label>Контакт <span class="muted small">(телеграм, почта)</span> <input name="contact" maxlength="200"></label>
+  <p class="error" hidden></p>
+  <div class="actions"><button>Добавить</button></div>
+</form>
+{% endif %}
+{% endblock %}
