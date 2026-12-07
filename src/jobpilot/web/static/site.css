@@ -453,3 +453,13 @@ table.progress { table-layout: fixed; }
   .progress td.memo { grid-column: 1 / -1; }
   .progress input.field { border-bottom-color: var(--line); }
 }
+.import-result { display: grid; gap: 8px; }
+.import-result .changes li::before { content: "✓ "; color: var(--offer); }
+.import-result ul.errors { list-style: none; margin: 0; padding: 0; color: var(--rejected); display: grid; gap: 4px; }
+.import-result ul.errors li::before { content: "✗ "; }
+ul.sessions { list-style: none; margin: 0; padding: 0; display: grid; }
+ul.sessions li { display: grid; grid-template-columns: 64px 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+ul.sessions b { font: 400 20px/1.2 var(--display); }
+.freq { font-size: 12px; letter-spacing: .05em; color: var(--muted); }
+.freq.f3 { color: var(--accent); }
+.tag.lv-deep { border-color: var(--viewed); color: var(--viewed); } .tag.lv-tricky { border-color: var(--invitation); color: var(--invitation); }

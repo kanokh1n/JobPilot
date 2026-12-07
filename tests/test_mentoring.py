@@ -32,9 +32,12 @@ def test_seeded_content_is_consistent(tmp_path):
     db = Database(tmp_path / "t.db")
     conn = db.conn
     topics = store.topics(conn)
-    assert len(topics) == len(content.TOPICS)
+    assert len(topics) == len(content.TOPICS) + len(content.TOPICS_V8)
+    keys = [t["key"] for t in topics]
+    assert keys.index("livecoding") == keys.index("patterns") + 1 and keys.index("sql-tasks") == keys.index("sql") + 1
     assert {t["stage"] for t in topics} <= set(content.STAGE_BY_N)
     assert len(store.questions(conn)) == len(content.QUESTIONS)
+    assert len(store.questions(conn, freq=3)) >= 20
     assert all(t["level"] == "junior" for t in store.topics(conn, "junior"))
     assert len(store.topics(conn, "junior")) < len(topics)
 
@@ -170,3 +173,81 @@ def test_mentoring_pages_and_api(tmp_path):
         assert (await client.post("/api/mentoring/students/999/delete", json={})).status == 404
 
     _run(tmp_path, scenario)
+
+
+def test_import_checks_then_writes(tmp_path):
+    from jobpilot.mentoring import importer
+
+    db = Database(tmp_path / "t.db")
+    conn = db.conn
+    sid = store.save_student(conn, None, name="Аня")
+    q = store.questions(conn)[0]
+    text = """Вот итог:
+```json
+{"student": "аня", "date": "2026-12-05", "summary": "Слайсы", "homework": "worker pool", "note": "хочет в финтех",
+ "topics": [{"topic": "slices-inside", "score": 3, "weak": "len и cap"}, {"topic": "Каналы и select", "status": "learning"}],
+ "questions": [{"id": %d, "result": "ok"},
+               {"topic": "channels", "text": "Чтение из закрытого канала?", "answer": "zero value", "result": "partial"}]}
+```""" % q["id"]
+    today = date(2026, 12, 7)
+    preview = importer.run(conn, text, today, apply=False)
+    assert preview["errors"] == [] and not preview["applied"] and len(preview["changes"]) == 7
+    assert store.progress(conn, sid) == {} and importer.sessions(conn, sid) == []
+
+    done = importer.run(conn, text, today, apply=True)
+    assert done["applied"]
+    prog = store.progress(conn, sid)
+    slices = next(t for t in store.topics(conn) if t["key"] == "slices-inside")
+    assert prog[slices["id"]]["status"] == "repeat" and prog[slices["id"]]["repeat_on"] == "2026-12-19"
+    assert len(store.asked(conn, sid)) == 2
+    assert importer.sessions(conn, sid)[0]["homework"] == "worker pool"
+    assert "05.12: хочет в финтех" in store.student(conn, sid)["note"]
+    # the same question is found by its text the second time, not added again
+    n = len(store.questions(conn))
+    importer.run(conn, text, today, apply=True)
+    assert len(store.questions(conn)) == n
+
+    bad = importer.run(conn, '{"student": "Аня", "topics": [{"topic": "nope", "status": "done"}],'
+                             ' "summary": "x"}', today, apply=True)
+    assert not bad["applied"] and "nope" in bad["errors"][0] and len(importer.sessions(conn, sid)) == 2
+    try:
+        importer.run(conn, '{"student": "Вася"}', today, apply=False)
+        assert False
+    except importer.ImportProblem as err:
+        assert "Аня" in str(err)
+
+
+def test_import_page(tmp_path):
+    async def scenario(client, db):
+        store.save_student(db.conn, None, name="Аня")
+        page = await (await client.get("/mentoring/import")).text()
+        assert "slices-inside" in page and "Аня (id 1)" in page
+        r = await client.post("/api/mentoring/import", json={"text": "{oops", "apply": True})
+        assert (await r.json())["errors"]
+        r = await client.post("/api/mentoring/import", json={"text": '{"student": 1, "summary": "Первое занятие"}',
+                                                            "apply": True})
+        assert (await r.json())["applied"]
+        assert "Первое занятие" in await (await client.get("/mentoring/students/1")).text()
+
+    _run(tmp_path, scenario)
+
+
+def test_v8_rebuilds_the_bank_but_keeps_the_mentors_questions():
+    import sqlite3
+
+    from jobpilot.core.schema import STEPS
+    from jobpilot.mentoring import seed_v7
+
+    conn = sqlite3.connect(":memory:", isolation_level=None)
+    conn.row_factory = sqlite3.Row
+    for step in STEPS[:7]:
+        step(conn)
+    first, second, third = (r["id"] for r in conn.execute("SELECT id FROM mentor_questions ORDER BY id LIMIT 3"))
+    conn.execute("INSERT INTO mentor_students (name, created_at) VALUES ('Аня', 'x')")
+    conn.execute("INSERT INTO mentor_asked VALUES (1, ?, 'ok', '2026-12-01')", (first,))
+    conn.execute("UPDATE mentor_questions SET answer = 'мой ответ' WHERE id = ?", (second,))
+    STEPS[7](conn)
+    left = {r["id"] for r in conn.execute("SELECT id FROM mentor_questions")}
+    assert first in left and second in left and third not in left
+    assert len(left) == len(content.QUESTIONS) + 2
+    assert len(seed_v7.QUESTIONS_V7) > 2

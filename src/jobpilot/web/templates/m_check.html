@@ -20,6 +20,8 @@
     <li data-mark-url="/api/mentoring/students/{{ row.id }}/asked/{{ q.id }}">
       <div class="qhead">
         <span class="tag lv-{{ q.level }}">{{ LEVELS[q.level] }}</span><span class="tag">{{ KINDS[q.kind] }}</span>
+      {% if q.freq %}<span class="freq f{{ q.freq }}" title="как часто встречается на собесах">{{ FREQ[q.freq] }}</span>{% endif %}
+      {% if q.source %}<a class="cap" href="{{ q.source }}" target="_blank" rel="noopener">источник</a>{% endif %}
         {% if i.a %}<span class="muted small">спрашивал {{ i.a.asked_on[8:10] }}.{{ i.a.asked_on[5:7] }}</span>{% endif %}
         <span class="marks">
           {% for k, label in [('ok', 'да'), ('partial', 'частично'), ('no', 'нет')] %}

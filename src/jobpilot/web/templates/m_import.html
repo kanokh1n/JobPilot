@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Импорт · Менторинг{% endblock %}
+{% block body %}
+<h1 class="page-h">Импорт <em>итогов созвона</em></h1>
+<p class="muted">Как это работает: записываешь созвон, отдаёшь запись или расшифровку Claude в проекте и просишь «внеси занятие». Claude присылает блок JSON, ты вставляешь его сюда. Сначала «Проверить»: покажет, что изменится. Потом «Записать». Пока в импорте есть ошибка, ничего не записывается.</p>
+
+<form class="panel form" id="import">
+  <label>JSON от Claude <textarea name="text" rows="16" class="mono" placeholder='{"student": "Аня", "date": "{{ today }}", "summary": "...", "topics": [...], "questions": [...]}'></textarea></label>
+  <div class="actions">
+    <button type="button" data-apply="0">Проверить</button>
+    <button type="button" data-apply="1" class="go-apply" disabled>Записать</button>
+  </div>
+  <div class="import-result" hidden>
+    <p class="who"></p>
+    <ul class="changes"></ul>
+    <ul class="errors"></ul>
+  </div>
+</form>
+
+<details class="panel">
+  <summary class="cap">Формат и ключи тем</summary>
+  <pre class="code">{
+  "student": "Аня",
+  "date": "{{ today }}",
+  "summary": "Что разбирали",
+  "homework": "Что задано",
+  "note": "Что дописать в заметки ученика",
+  "topics": [
+    {"topic": "slices-inside", "score": 3, "weak": "путает len и cap"},
+    {"topic": "channels", "status": "learning"}
+  ],
+  "questions": [
+    {"id": 12, "result": "ok"},
+    {"topic": "channels", "text": "Текст вопроса", "answer": "Ответ", "level": "base", "kind": "theory", "result": "partial"}
+  ]
+}</pre>
+  <p class="muted small">score без status = итог проверки: 4–5 сдано, 3 и ниже повтор через 14 дней. Статусы: {{ STATUSES.keys() | join(', ') }}. Результат вопроса: ok, partial, no. Вопрос без id ищется по тексту в теме, а если его нет, добавляется в банк.</p>
+  <p class="muted small">Ученики: {% for s in students %}{{ s.name }} (id {{ s.id }}){{ ', ' if not loop.last }}{% else %}пока нет{% endfor %}</p>
+  <div class="scroll"><table class="apps small-table">
+    <thead><tr><th>Ключ</th><th>Этап</th><th>Тема</th></tr></thead>
+    <tbody>{% for t in topics %}<tr><td><code>{{ t.key }}</code></td><td>{{ t.stage }}</td><td>{{ t.title }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</details>
+{% endblock %}

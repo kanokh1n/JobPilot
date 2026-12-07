@@ -11,6 +11,11 @@
 </nav>
 <form class="filters" method="get" action="/mentoring/questions">
   {% if stage is not none %}<input type="hidden" name="stage" value="{{ stage }}">{% endif %}
+  <select name="freq" onchange="this.form.submit()">
+    <option value="">любая частота</option>
+    <option value="3" {% if freq == 3 %}selected{% endif %}>★★★ часто</option>
+    <option value="2" {% if freq == 2 %}selected{% endif %}>★★ и чаще</option>
+  </select>
   <select name="topic" onchange="this.form.submit()">
     <option value="">все темы</option>
     {% for t in topics if stage is none or t.stage == stage %}<option value="{{ t.id }}" {% if t.id == topic_id %}selected{% endif %}>{{ t.stage }} · {{ t.title }}</option>{% endfor %}
@@ -25,6 +30,8 @@
   <li>
     <div class="qhead">
       <span class="tag lv-{{ q.level }}">{{ LEVELS[q.level] }}</span><span class="tag">{{ KINDS[q.kind] }}</span>
+      {% if q.freq %}<span class="freq f{{ q.freq }}" title="как часто встречается на собесах">{{ FREQ[q.freq] }}</span>{% endif %}
+      {% if q.source %}<a class="cap" href="{{ q.source }}" target="_blank" rel="noopener">источник</a>{% endif %}
       <a class="cap edit" href="/mentoring/questions/{{ q.id }}">править</a>
     </div>
     <p class="qtext">{{ q.text }}</p>

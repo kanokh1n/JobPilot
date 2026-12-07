@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from aiohttp import web
 
-from ..mentoring import content, store
+from ..mentoring import content, importer, store
 from .app import SITE, Site, _json_body, _render
 
 
@@ -35,6 +35,7 @@ def _page(request: web.Request, template: str, **context) -> web.Response:
     context.setdefault("LEVELS", content.LEVELS)
     context.setdefault("KINDS", content.KINDS)
     context.setdefault("MARKS", content.MARKS)
+    context.setdefault("FREQ", content.FREQ)
     return _render(request, template, **context)
 
 
@@ -86,6 +87,7 @@ async def student_page(request: web.Request) -> web.Response:
     for s in stages:
         s["done"] = sum(1 for x in s["topics"] if x["p"] and x["p"]["status"] in store.DONE)
     return _page(request, "m_student.html", row=row, stages=stages, sum=store.summary(conn, row),
+                 sessions=importer.sessions(conn, row["id"]),
                  placement=store.placement(conn, row["id"]), GOALS=store.GOALS, today=_today(request).isoformat())
 
 
@@ -118,12 +120,14 @@ async def questions_page(request: web.Request) -> web.Response:
     stage = _int_or_none(q.get("stage"))
     topic_id = _int_or_none(q.get("topic"))
     text = q.get("q", "").strip()[:100]
-    rows = store.questions(conn, topic_id=topic_id, stage=stage, text=text)
+    freq = _int_or_none(q.get("freq"))
+    rows = store.questions(conn, topic_id=topic_id, stage=stage, text=text, freq=freq)
     all_topics = store.topics(conn)
     stage_counts: dict[int, int] = {}
     for r in store.questions(conn):
         stage_counts[r["stage"]] = stage_counts.get(r["stage"], 0) + 1
     return _page(request, "m_questions.html", rows=rows, topics=all_topics, stage=stage, topic_id=topic_id, text=text,
+                 freq=freq,
                  stage_counts=stage_counts, total=sum(stage_counts.values()))
 
 
@@ -149,7 +153,23 @@ async def plan_page(request: web.Request) -> web.Response:
     return _page(request, "m_plan.html", by_stage=by_stage, counts=counts)
 
 
+async def import_page(request: web.Request) -> web.Response:
+    conn = _conn(request)
+    return _page(request, "m_import.html", topics=store.topics(conn), students=store.students(conn),
+                 today=_today(request).isoformat())
+
+
 # --- api ---
+
+async def api_import(request: web.Request) -> web.Response:
+    body = await _json_body(request)
+    try:
+        result = importer.run(_conn(request), str(body.get("text", ""))[:200_000], _today(request),
+                              apply=body.get("apply") is True)
+    except importer.ImportProblem as err:
+        return web.json_response({"changes": [], "errors": [str(err)], "applied": False})
+    return web.json_response(result)
+
 
 def _student_fields(body: dict) -> dict:
     return {"name": str(body.get("name", "")), "goal": str(body.get("goal", "junior")),
@@ -237,7 +257,7 @@ async def api_question_save(request: web.Request) -> web.Response:
         new_id = store.save_question(_conn(request), question_id, topic_id=topic_id,
                                      level=str(body.get("level", "base")), kind=str(body.get("kind", "theory")),
                                      text=str(body.get("text", "")), code=str(body.get("code", "")),
-                                     answer=str(body.get("answer", "")))
+                                     answer=str(body.get("answer", "")), freq=_int_or_none(body.get("freq")))
     except (ValueError, LookupError) as err:
         raise _bad(err)
     return web.json_response({"id": new_id})
@@ -255,6 +275,8 @@ def routes() -> list[web.RouteDef]:
     return [
         web.get("/mentoring", overview),
         web.get("/mentoring/plan", plan_page),
+        web.get("/mentoring/import", import_page),
+        web.post("/api/mentoring/import", api_import),
         web.get("/mentoring/questions", questions_page),
         web.get("/mentoring/questions/new", question_page),
         web.get(f"/mentoring/questions/{n}", question_page),
