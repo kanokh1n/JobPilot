@@ -19,7 +19,6 @@ import jinja2
 import markupsafe
 from aiohttp import web
 
-from ..budget import store as budget
 from ..config import Config
 from ..core import interviews, stages
 from ..core.db import Database
@@ -133,7 +132,6 @@ def _templates(tz: str) -> jinja2.Environment:
     env.filters["plural"] = plural
     env.filters["linkify"] = lambda text: markupsafe.Markup(linkify(str(text)))
     env.globals["bar_path"] = charts.bar_path
-    env.globals["money"] = budget.money
     env.globals.update(
         LABELS=stages.LABELS,
         STAGE_ORDER=queries.STAGE_ORDER,
@@ -461,19 +459,6 @@ def _month(value: str | None, today: date) -> date:
         return today.replace(day=1)
 
 
-async def budget_page(request: web.Request) -> web.Response:
-    site: Site = request.app[SITE]
-    today = datetime.now(ZoneInfo(site.tz)).date()
-    first = _month(request.query.get("month"), today)
-    nxt = (first + timedelta(days=32)).replace(day=1)
-    prev = (first - timedelta(days=1)).replace(day=1)
-    return _render(
-        request, "budget.html",
-        v=budget.month_view(site.db.conn, first, today), today=today.isoformat(), title=f"{MONTHS[first.month - 1]} {first.year}",
-        prev=prev.strftime("%Y-%m"), next=nxt.strftime("%Y-%m"), this=today.strftime("%Y-%m"),
-    )
-
-
 async def calendar_page(request: web.Request) -> web.Response:
     """Month grid, the next interviews, and applications at the interview stage still without a date."""
     site: Site = request.app[SITE]
@@ -691,40 +676,6 @@ async def api_note(request: web.Request) -> web.Response:
     except LookupError:
         raise web.HTTPNotFound()
     return web.json_response(_row_json(db.application(app_id)))
-
-
-async def api_budget_save(request: web.Request) -> web.Response:
-    db: Database = request.app[SITE].db
-    try:
-        tx_id = budget.save_form(db.conn, await _json_body(request), request.match_info.get("id"))
-    except budget.BudgetError as e:
-        raise web.HTTPBadRequest(text=str(e))
-    except LookupError:
-        raise web.HTTPNotFound()
-    return web.json_response({"id": tx_id})
-
-
-async def api_budget_delete(request: web.Request) -> web.Response:
-    await _json_body(request)
-    try:
-        budget.delete_tx(request.app[SITE].db.conn, request.match_info["id"])
-    except budget.BudgetError:
-        raise web.HTTPNotFound()
-    return web.json_response({"ok": True})
-
-
-async def api_budget_account(request: web.Request) -> web.Response:
-    site: Site = request.app[SITE]
-    body = await _json_body(request)
-    name = str(body.get("name", ""))
-    if not site.db.conn.execute("SELECT 1 FROM budget_accounts WHERE name = ?", (name,)).fetchone():
-        raise web.HTTPNotFound()
-    try:
-        budget.set_account(site.db.conn, name, body.get("amount"), None,
-                           datetime.now(ZoneInfo(site.tz)).date().isoformat())
-    except budget.BudgetError as e:
-        raise web.HTTPBadRequest(text=str(e))
-    return web.json_response({"ok": True})
 
 
 def _interview_fields(site: Site, body: dict) -> dict:
@@ -1046,7 +997,6 @@ def build_app(site: Site) -> web.Application:
         web.get("/stats", old_stats),
         web.get("/telegram", old_telegram),
         web.get("/feeds", old_feeds),
-        web.get("/budget", budget_page),
         web.get("/learn", learn),
         web.get("/settings", settings_page),
         web.get(r"/settings/{section:general|captcha|telegram|feeds}", settings_page),
@@ -1057,10 +1007,6 @@ def build_app(site: Site) -> web.Application:
         web.post("/api/telegram", api_telegram),
         web.post(r"/api/telegram/posts/{id:\d+}/verdict", api_tg_verdict),
         web.post("/api/telegram/digest", api_tg_digest),
-        web.post("/api/budget/tx", api_budget_save),
-        web.post("/api/budget/tx/{id}", api_budget_save),
-        web.post("/api/budget/tx/{id}/delete", api_budget_delete),
-        web.post("/api/budget/account", api_budget_account),
         web.post("/api/settings", api_settings),
         web.post("/api/settings/account/{name}", api_account_settings),
         web.post("/api/hh/captcha/clear", api_captcha_clear),

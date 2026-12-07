@@ -9,7 +9,7 @@
 </head>
 <body data-last-event="{{ last_event }}">
 {% if accounts is defined and path != '/login' %}
-{% set nav_on = 'overview' if path == '/' else 'jobs' if path.startswith(('/jobs', '/application')) else 'chats' if path.startswith('/chats') else 'calendar' if path.startswith('/calendar') else 'budget' if path.startswith('/budget') else 'settings' if path.startswith('/settings') else '' %}
+{% set nav_on = 'overview' if path == '/' else 'jobs' if path.startswith(('/jobs', '/application')) else 'chats' if path.startswith('/chats') else 'calendar' if path.startswith('/calendar') else 'settings' if path.startswith('/settings') else '' %}
 <header class="top">
   <a class="brand" href="/">JP.</a>
   <nav>
@@ -17,7 +17,6 @@
     <a href="/jobs" class="item{{ ' on' if nav_on == 'jobs' }}"><b>Вакансии</b><span class="cap">всё найденное</span></a>
     <a href="/chats" class="item{{ ' on' if nav_on == 'chats' }}"><b>Чаты{% if unread %}<span class="badge">{{ unread }}</span>{% endif %}</b><span class="cap">переписка hh</span></a>
     <a href="/calendar" class="item{{ ' on' if nav_on == 'calendar' }}"><b>Календарь</b><span class="cap">собеседования</span></a>
-    <a href="/budget" class="item{{ ' on' if nav_on == 'budget' }}"><b>Бюджет</b><span class="cap">траты и счета</span></a>
     <a href="/learn" class="item"><b>Учёба</b><span class="cap">GoLearn</span></a>
     <span class="spacer"></span>
     <a href="/settings" class="item{{ ' on' if nav_on == 'settings' }}"><b>Настройки</b><span class="cap">как бот ищет</span></a>
