@@ -296,6 +296,20 @@ CREATE TABLE mentor_placement (
 )
 """
 
+# v8: mentoring sessions (what was discussed on a call; filled from the import page).
+V8 = """
+CREATE TABLE mentor_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_id INTEGER NOT NULL REFERENCES mentor_students(id) ON DELETE CASCADE,
+    held_on TEXT NOT NULL,                     -- YYYY-MM-DD
+    summary TEXT NOT NULL DEFAULT '',
+    homework TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT '',           -- the imported JSON, kept as it was pasted
+    created_at TEXT NOT NULL
+);
+CREATE INDEX mentor_sessions_student ON mentor_sessions (student_id, held_on)
+"""
+
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -369,8 +383,12 @@ def _v7(conn: sqlite3.Connection) -> None:
                      " VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (ids[q.topic], q.level, q.kind, q.text, q.code, q.answer, sort, now))
 
 
+def _v8(conn: sqlite3.Connection) -> None:
+    _run(conn, V8)
+
+
 # Index + 1 is the version a step brings the file to.
-STEPS: list[Callable[[sqlite3.Connection], None]] = [_v1, _v2, _v3, _v4, _v5, _v6, _v7]
+STEPS: list[Callable[[sqlite3.Connection], None]] = [_v1, _v2, _v3, _v4, _v5, _v6, _v7, _v8]
 VERSION = len(STEPS)
 
 

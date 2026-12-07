@@ -170,3 +170,60 @@ def test_mentoring_pages_and_api(tmp_path):
         assert (await client.post("/api/mentoring/students/999/delete", json={})).status == 404
 
     _run(tmp_path, scenario)
+
+
+def test_import_checks_then_writes(tmp_path):
+    from jobpilot.mentoring import importer
+
+    db = Database(tmp_path / "t.db")
+    conn = db.conn
+    sid = store.save_student(conn, None, name="Аня")
+    q = store.questions(conn)[0]
+    text = """Вот итог:
+```json
+{"student": "аня", "date": "2026-12-05", "summary": "Слайсы", "homework": "worker pool", "note": "хочет в финтех",
+ "topics": [{"topic": "slices-inside", "score": 3, "weak": "len и cap"}, {"topic": "Каналы и select", "status": "learning"}],
+ "questions": [{"id": %d, "result": "ok"},
+               {"topic": "channels", "text": "Чтение из закрытого канала?", "answer": "zero value", "result": "partial"}]}
+```""" % q["id"]
+    today = date(2026, 12, 7)
+    preview = importer.run(conn, text, today, apply=False)
+    assert preview["errors"] == [] and not preview["applied"] and len(preview["changes"]) == 7
+    assert store.progress(conn, sid) == {} and importer.sessions(conn, sid) == []
+
+    done = importer.run(conn, text, today, apply=True)
+    assert done["applied"]
+    prog = store.progress(conn, sid)
+    slices = next(t for t in store.topics(conn) if t["key"] == "slices-inside")
+    assert prog[slices["id"]]["status"] == "repeat" and prog[slices["id"]]["repeat_on"] == "2026-12-19"
+    assert len(store.asked(conn, sid)) == 2
+    assert importer.sessions(conn, sid)[0]["homework"] == "worker pool"
+    assert "05.12: хочет в финтех" in store.student(conn, sid)["note"]
+    # the same question is found by its text the second time, not added again
+    n = len(store.questions(conn))
+    importer.run(conn, text, today, apply=True)
+    assert len(store.questions(conn)) == n
+
+    bad = importer.run(conn, '{"student": "Аня", "topics": [{"topic": "nope", "status": "done"}],'
+                             ' "summary": "x"}', today, apply=True)
+    assert not bad["applied"] and "nope" in bad["errors"][0] and len(importer.sessions(conn, sid)) == 2
+    try:
+        importer.run(conn, '{"student": "Вася"}', today, apply=False)
+        assert False
+    except importer.ImportProblem as err:
+        assert "Аня" in str(err)
+
+
+def test_import_page(tmp_path):
+    async def scenario(client, db):
+        store.save_student(db.conn, None, name="Аня")
+        page = await (await client.get("/mentoring/import")).text()
+        assert "slices-inside" in page and "Аня (id 1)" in page
+        r = await client.post("/api/mentoring/import", json={"text": "{oops", "apply": True})
+        assert (await r.json())["errors"]
+        r = await client.post("/api/mentoring/import", json={"text": '{"student": 1, "summary": "Первое занятие"}',
+                                                            "apply": True})
+        assert (await r.json())["applied"]
+        assert "Первое занятие" in await (await client.get("/mentoring/students/1")).text()
+
+    _run(tmp_path, scenario)

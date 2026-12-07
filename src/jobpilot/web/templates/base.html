@@ -10,13 +10,14 @@
 <body data-last-event="{{ last_event }}">
 {% if accounts is defined and path != '/login' %}
 {% if path.startswith('/mentoring') %}
-{% set nav_on = 'plan' if path.startswith('/mentoring/plan') else 'questions' if path.startswith('/mentoring/questions') else 'students' %}
+{% set nav_on = 'plan' if path.startswith('/mentoring/plan') else 'import' if path.startswith('/mentoring/import') else 'questions' if path.startswith('/mentoring/questions') else 'students' %}
 <header class="top mentor">
   <a class="brand" href="/mentoring">M<i>.</i></a>
   <nav>
     <a href="/mentoring" class="item{{ ' on' if nav_on == 'students' }}"><b>Ученики</b><span class="cap">кто где сейчас</span></a>
     <a href="/mentoring/plan" class="item{{ ' on' if nav_on == 'plan' }}"><b>План</b><span class="cap">этапы и темы</span></a>
     <a href="/mentoring/questions" class="item{{ ' on' if nav_on == 'questions' }}"><b>Вопросы</b><span class="cap">банк для проверок</span></a>
+    <a href="/mentoring/import" class="item{{ ' on' if nav_on == 'import' }}"><b>Импорт</b><span class="cap">итоги созвона</span></a>
     <a href="/learn" class="item"><b>Учёба</b><span class="cap">GoLearn</span></a>
     <span class="spacer"></span>
   </nav>

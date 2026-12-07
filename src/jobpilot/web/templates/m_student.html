@@ -46,6 +46,15 @@
 </section>
 {% endfor %}
 
+<section class="panel">
+  <h3>Занятия <a class="cap" href="/mentoring/import">+ импорт</a></h3>
+  {% if sessions %}
+  <ul class="sessions">
+    {% for x in sessions %}<li><b>{{ x.held_on[8:10] }}.{{ x.held_on[5:7] }}</b><div>{% if x.summary %}<p class="prewrap">{{ x.summary }}</p>{% endif %}{% if x.homework %}<p class="muted small prewrap">Домашка: {{ x.homework }}</p>{% endif %}</div></li>{% endfor %}
+  </ul>
+  {% else %}<p class="muted small">Пока пусто. Итоги созвона добавляются через импорт.</p>{% endif %}
+</section>
+
 <details class="panel">
   <summary class="cap">Данные ученика</summary>
   <form class="form narrow" data-api="/api/mentoring/students/{{ row.id }}">

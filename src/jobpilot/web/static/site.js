@@ -237,3 +237,40 @@ document.querySelectorAll(".chat-open .thread, .panel .thread").forEach((t) => {
     });
   });
 })();
+
+// Mentoring import: check first, then write the same text.
+(function () {
+  const form = document.getElementById("import");
+  if (!form) return;
+  const box = form.querySelector("textarea"), out = form.querySelector(".import-result");
+  const applyBtn = form.querySelector("[data-apply='1']");
+  let checked = null;
+  box.addEventListener("input", () => { applyBtn.disabled = true; checked = null; });
+  form.querySelectorAll("[data-apply]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const apply = btn.dataset.apply === "1";
+      if (apply && checked !== box.value) return;
+      btn.disabled = true;
+      try {
+        const r = await fetch("/api/mentoring/import", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: box.value, apply }) });
+        if (r.status === 401) { location.href = "/login?next=/mentoring/import"; return; }
+        if (!r.ok) throw new Error(await r.text());
+        const res = await r.json();
+        out.hidden = false;
+        out.querySelector(".who").textContent = res.student
+          ? (res.applied ? "Записано: " : "Будет записано: ") + res.student + ", " + res.date.split("-").reverse().join(".")
+          : "";
+        const fill = (ul, items) => { ul.innerHTML = ""; items.forEach((t) => { const li = document.createElement("li"); li.textContent = t; ul.append(li); }); };
+        fill(out.querySelector(".changes"), res.changes);
+        fill(out.querySelector(".errors"), res.errors);
+        if (res.applied) { box.value = ""; checked = null; applyBtn.disabled = true;
+          const a = document.createElement("a"); a.href = "/mentoring/students/" + res.student_id; a.textContent = " Открыть карточку →";
+          out.querySelector(".who").append(a); }
+        else { checked = res.errors.length ? null : box.value; applyBtn.disabled = !!res.errors.length; }
+      } catch (e) {
+        out.hidden = false; out.querySelector(".errors").innerHTML = ""; out.querySelector(".errors").textContent = e.message;
+      } finally { if (!apply) btn.disabled = false; }
+    });
+  });
+})();

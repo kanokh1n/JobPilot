@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from aiohttp import web
 
-from ..mentoring import content, store
+from ..mentoring import content, importer, store
 from .app import SITE, Site, _json_body, _render
 
 
@@ -86,6 +86,7 @@ async def student_page(request: web.Request) -> web.Response:
     for s in stages:
         s["done"] = sum(1 for x in s["topics"] if x["p"] and x["p"]["status"] in store.DONE)
     return _page(request, "m_student.html", row=row, stages=stages, sum=store.summary(conn, row),
+                 sessions=importer.sessions(conn, row["id"]),
                  placement=store.placement(conn, row["id"]), GOALS=store.GOALS, today=_today(request).isoformat())
 
 
@@ -149,7 +150,23 @@ async def plan_page(request: web.Request) -> web.Response:
     return _page(request, "m_plan.html", by_stage=by_stage, counts=counts)
 
 
+async def import_page(request: web.Request) -> web.Response:
+    conn = _conn(request)
+    return _page(request, "m_import.html", topics=store.topics(conn), students=store.students(conn),
+                 today=_today(request).isoformat())
+
+
 # --- api ---
+
+async def api_import(request: web.Request) -> web.Response:
+    body = await _json_body(request)
+    try:
+        result = importer.run(_conn(request), str(body.get("text", ""))[:200_000], _today(request),
+                              apply=body.get("apply") is True)
+    except importer.ImportProblem as err:
+        return web.json_response({"changes": [], "errors": [str(err)], "applied": False})
+    return web.json_response(result)
+
 
 def _student_fields(body: dict) -> dict:
     return {"name": str(body.get("name", "")), "goal": str(body.get("goal", "junior")),
@@ -255,6 +272,8 @@ def routes() -> list[web.RouteDef]:
     return [
         web.get("/mentoring", overview),
         web.get("/mentoring/plan", plan_page),
+        web.get("/mentoring/import", import_page),
+        web.post("/api/mentoring/import", api_import),
         web.get("/mentoring/questions", questions_page),
         web.get("/mentoring/questions/new", question_page),
         web.get(f"/mentoring/questions/{n}", question_page),
