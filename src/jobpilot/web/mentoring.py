@@ -35,6 +35,7 @@ def _page(request: web.Request, template: str, **context) -> web.Response:
     context.setdefault("LEVELS", content.LEVELS)
     context.setdefault("KINDS", content.KINDS)
     context.setdefault("MARKS", content.MARKS)
+    context.setdefault("FREQ", content.FREQ)
     return _render(request, template, **context)
 
 
@@ -119,12 +120,14 @@ async def questions_page(request: web.Request) -> web.Response:
     stage = _int_or_none(q.get("stage"))
     topic_id = _int_or_none(q.get("topic"))
     text = q.get("q", "").strip()[:100]
-    rows = store.questions(conn, topic_id=topic_id, stage=stage, text=text)
+    freq = _int_or_none(q.get("freq"))
+    rows = store.questions(conn, topic_id=topic_id, stage=stage, text=text, freq=freq)
     all_topics = store.topics(conn)
     stage_counts: dict[int, int] = {}
     for r in store.questions(conn):
         stage_counts[r["stage"]] = stage_counts.get(r["stage"], 0) + 1
     return _page(request, "m_questions.html", rows=rows, topics=all_topics, stage=stage, topic_id=topic_id, text=text,
+                 freq=freq,
                  stage_counts=stage_counts, total=sum(stage_counts.values()))
 
 
@@ -254,7 +257,7 @@ async def api_question_save(request: web.Request) -> web.Response:
         new_id = store.save_question(_conn(request), question_id, topic_id=topic_id,
                                      level=str(body.get("level", "base")), kind=str(body.get("kind", "theory")),
                                      text=str(body.get("text", "")), code=str(body.get("code", "")),
-                                     answer=str(body.get("answer", "")))
+                                     answer=str(body.get("answer", "")), freq=_int_or_none(body.get("freq")))
     except (ValueError, LookupError) as err:
         raise _bad(err)
     return web.json_response({"id": new_id})

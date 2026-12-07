@@ -307,7 +307,9 @@ CREATE TABLE mentor_sessions (
     source TEXT NOT NULL DEFAULT '',           -- the imported JSON, kept as it was pasted
     created_at TEXT NOT NULL
 );
-CREATE INDEX mentor_sessions_student ON mentor_sessions (student_id, held_on)
+CREATE INDEX mentor_sessions_student ON mentor_sessions (student_id, held_on);
+ALTER TABLE mentor_questions ADD COLUMN freq INTEGER NOT NULL DEFAULT 0;      -- 3 often .. 1 rarely, 0 unknown
+ALTER TABLE mentor_questions ADD COLUMN source TEXT NOT NULL DEFAULT ''
 """
 
 
@@ -370,7 +372,7 @@ def _v6(conn: sqlite3.Connection) -> None:
 
 def _v7(conn: sqlite3.Connection) -> None:
     _run(conn, V7)
-    from ..mentoring import content  # plain data, imported here to keep schema.py free of it otherwise
+    from ..mentoring import content, seed_v7  # plain data, imported here to keep schema.py free of it otherwise
 
     now = _now()
     ids = {}
@@ -378,13 +380,38 @@ def _v7(conn: sqlite3.Connection) -> None:
         cur = conn.execute("INSERT INTO mentor_topics (key, stage, sort, title, level, practice) VALUES (?, ?, ?, ?, ?, ?)",
                            (key, stage, sort, title, level, practice))
         ids[key] = cur.lastrowid
-    for sort, q in enumerate(content.QUESTIONS):
+    for sort, q in enumerate(seed_v7.QUESTIONS_V7):
         conn.execute("INSERT INTO mentor_questions (topic_id, level, kind, text, code, answer, sort, created_at)"
                      " VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (ids[q.topic], q.level, q.kind, q.text, q.code, q.answer, sort, now))
 
 
 def _v8(conn: sqlite3.Connection) -> None:
+    """Sessions, plus the question bank rebuilt after the interview research: the first bank's questions go
+    unless the mentor edited them or asked them already; three topics (live coding, code review, SQL tasks) come in."""
     _run(conn, V8)
+    from ..mentoring import content, seed_v7
+
+    order = [r["key"] for r in conn.execute("SELECT key FROM mentor_topics ORDER BY stage, sort, id")]
+    for key, stage, title, level, practice, after in content.TOPICS_V8:
+        if key in order:
+            continue
+        conn.execute("INSERT INTO mentor_topics (key, stage, sort, title, level, practice) VALUES (?, ?, 0, ?, ?, ?)",
+                     (key, stage, title, level, practice))
+        order.insert(order.index(after) + 1 if after in order else len(order), key)
+    for sort, key in enumerate(order):
+        conn.execute("UPDATE mentor_topics SET sort = ? WHERE key = ?", (sort, key))
+
+    seeded = {(q.text, q.answer, q.code) for q in seed_v7.QUESTIONS_V7}
+    asked = {r[0] for r in conn.execute("SELECT DISTINCT question_id FROM mentor_asked")}
+    for r in conn.execute("SELECT id, text, answer, code FROM mentor_questions").fetchall():
+        if (r["text"], r["answer"], r["code"]) in seeded and r["id"] not in asked:
+            conn.execute("DELETE FROM mentor_questions WHERE id = ?", (r["id"],))
+    ids = {r["key"]: r["id"] for r in conn.execute("SELECT id, key FROM mentor_topics")}
+    now = _now()
+    for sort, q in enumerate(content.QUESTIONS):
+        conn.execute("INSERT INTO mentor_questions (topic_id, level, kind, text, code, answer, sort, created_at, freq,"
+                     " source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                     (ids[q.topic], q.level, q.kind, q.text, q.code, q.answer, sort, now, q.freq, q.source))
 
 
 # Index + 1 is the version a step brings the file to.

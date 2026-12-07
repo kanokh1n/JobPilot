@@ -46,7 +46,7 @@ def topic(conn: sqlite3.Connection, topic_id: int) -> sqlite3.Row | None:
 
 
 def questions(conn: sqlite3.Connection, topic_id: int | None = None, stage: int | None = None,
-              text: str = "") -> list[sqlite3.Row]:
+              text: str = "", freq: int | None = None) -> list[sqlite3.Row]:
     sql = ("SELECT q.*, t.title AS topic_title, t.stage FROM mentor_questions q JOIN mentor_topics t ON t.id = q.topic_id"
            " WHERE 1=1")
     args: list = []
@@ -56,11 +56,14 @@ def questions(conn: sqlite3.Connection, topic_id: int | None = None, stage: int 
     if stage is not None:
         sql += " AND t.stage = ?"
         args.append(stage)
+    if freq is not None:
+        sql += " AND q.freq >= ?"
+        args.append(freq)
     if text:
         sql += " AND (q.text LIKE ? OR q.answer LIKE ? OR q.code LIKE ?)"
         args += [f"%{text}%"] * 3
     order = "CASE q.level WHEN 'base' THEN 0 WHEN 'deep' THEN 1 ELSE 2 END"
-    return conn.execute(sql + f" ORDER BY t.stage, t.sort, {order}, q.sort, q.id", args).fetchall()
+    return conn.execute(sql + f" ORDER BY t.stage, t.sort, q.freq DESC, {order}, q.sort, q.id", args).fetchall()
 
 
 def question(conn: sqlite3.Connection, question_id: int) -> sqlite3.Row | None:
@@ -73,21 +76,23 @@ def question_counts(conn: sqlite3.Connection) -> dict[int, int]:
 
 
 def save_question(conn: sqlite3.Connection, question_id: int | None, *, topic_id: int, level: str, kind: str,
-                  text: str, code: str, answer: str) -> int:
+                  text: str, code: str, answer: str, freq: int | None = None) -> int:
     if topic(conn, topic_id) is None:
         raise ValueError("нет такой темы")
     if level not in content.LEVELS or kind not in content.KINDS:
         raise ValueError("неизвестный уровень или формат")
     if not text.strip():
         raise ValueError("нужен текст вопроса")
+    if freq not in (None, 0, 1, 2, 3):
+        raise ValueError("частота от 0 до 3")
     values = (topic_id, level, kind, text.strip()[:2000], code.rstrip()[:4000], answer.strip()[:4000])
     if question_id is None:
         sort = conn.execute("SELECT COALESCE(MAX(sort), 0) + 1 FROM mentor_questions").fetchone()[0]
-        cur = conn.execute("INSERT INTO mentor_questions (topic_id, level, kind, text, code, answer, sort, created_at)"
-                           " VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (*values, sort, _now()))
+        cur = conn.execute("INSERT INTO mentor_questions (topic_id, level, kind, text, code, answer, sort, created_at,"
+                           " freq) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (*values, sort, _now(), freq or 0))
         return cur.lastrowid
-    cur = conn.execute("UPDATE mentor_questions SET topic_id = ?, level = ?, kind = ?, text = ?, code = ?, answer = ?"
-                       " WHERE id = ?", (*values, question_id))
+    cur = conn.execute("UPDATE mentor_questions SET topic_id = ?, level = ?, kind = ?, text = ?, code = ?, answer = ?,"
+                       " freq = COALESCE(?, freq) WHERE id = ?", (*values, freq, question_id))
     if not cur.rowcount:
         raise LookupError("нет такого вопроса")
     return question_id

@@ -14,6 +14,8 @@
       <select name="level">{% for k, v in LEVELS.items() %}<option value="{{ k }}" {% if row and row.level == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
     <label>Формат
       <select name="kind">{% for k, v in KINDS.items() %}<option value="{{ k }}" {% if row and row.kind == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    <label>Как часто спрашивают
+      <select name="freq"><option value="0">не знаю</option>{% for k, v in FREQ.items() %}<option value="{{ k }}" {% if row and row.freq == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
   </div>
   <label>Вопрос <textarea name="text" rows="3" required maxlength="2000">{{ row.text if row else '' }}</textarea></label>
   <label>Код <span class="muted small">(необязательно)</span> <textarea name="code" rows="6" class="mono" maxlength="4000">{{ row.code if row else '' }}</textarea></label>
