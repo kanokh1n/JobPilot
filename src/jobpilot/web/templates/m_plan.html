@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}План · Менторинг{% endblock %}
+{% block body %}
+<h1 class="page-h">План <em>от нуля до оффера</em></h1>
+<p class="muted small">Этапы идут по порядку, темы внутри этапа можно брать в любом порядке. «Сдано» ставится по критерию этапа на проверке. Темы с меткой middle скрыты у учеников с целью junior.</p>
+{% for s in STAGES %}
+<section class="panel stage-block">
+  <h3><span class="stage-n">{{ s.n }}</span> {{ s.title }}</h3>
+  <p>{{ s.goal }}</p>
+  <dl class="meta">
+    <dt>Практика</dt><dd>{{ s.practice }}</dd>
+    <dt>Сдано, если</dt><dd>{{ s.done_when }}</dd>
+    {% if s.links %}<dt>Материалы</dt><dd>{% for title, url in s.links %}<a href="{{ url }}" target="_blank" rel="noopener">{{ title }}</a>{{ ', ' if not loop.last }}{% endfor %}</dd>{% endif %}
+  </dl>
+  {% if by_stage.get(s.n) %}
+  <ul class="topics">
+    {% for t in by_stage[s.n] %}
+    <li><a href="/mentoring/questions?topic={{ t.id }}">{{ t.title }}</a>{% if t.level == 'middle' %} <span class="tag">middle</span>{% endif %}
+      <span class="muted small">{{ counts.get(t.id, 0) }} {{ counts.get(t.id, 0) | plural('вопрос', 'вопроса', 'вопросов') }}</span>
+      {% if t.practice %}<span class="sub">{{ t.practice }}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}

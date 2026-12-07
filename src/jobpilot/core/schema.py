@@ -235,6 +235,67 @@ CREATE TABLE budget_settings (
 )
 """
 
+# v7: mentoring (students, topics of the study plan, progress per topic, question bank, placement test).
+V7 = """
+CREATE TABLE mentor_topics (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    key TEXT NOT NULL UNIQUE,
+    stage INTEGER NOT NULL,
+    sort INTEGER NOT NULL DEFAULT 0,
+    title TEXT NOT NULL,
+    level TEXT NOT NULL DEFAULT 'junior',      -- junior | middle
+    practice TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE mentor_questions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    topic_id INTEGER NOT NULL REFERENCES mentor_topics(id) ON DELETE CASCADE,
+    level TEXT NOT NULL DEFAULT 'base',        -- base | deep | tricky
+    kind TEXT NOT NULL DEFAULT 'theory',       -- theory | code | live | design
+    text TEXT NOT NULL,
+    code TEXT NOT NULL DEFAULT '',
+    answer TEXT NOT NULL DEFAULT '',
+    sort INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX mentor_questions_topic ON mentor_questions (topic_id);
+CREATE TABLE mentor_students (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    goal TEXT NOT NULL DEFAULT 'junior',       -- junior | middle
+    contact TEXT NOT NULL DEFAULT '',
+    started TEXT,                              -- YYYY-MM-DD
+    note TEXT NOT NULL DEFAULT '',
+    archived INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE mentor_progress (
+    student_id INTEGER NOT NULL REFERENCES mentor_students(id) ON DELETE CASCADE,
+    topic_id INTEGER NOT NULL REFERENCES mentor_topics(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'todo',       -- todo | learning | ready | done | repeat | known
+    score INTEGER,                             -- 1..5 at the last check
+    weak TEXT NOT NULL DEFAULT '',             -- where the student got lost
+    checked_on TEXT,                           -- YYYY-MM-DD
+    repeat_on TEXT,                            -- YYYY-MM-DD
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (student_id, topic_id)
+);
+CREATE TABLE mentor_asked (
+    student_id INTEGER NOT NULL REFERENCES mentor_students(id) ON DELETE CASCADE,
+    question_id INTEGER NOT NULL REFERENCES mentor_questions(id) ON DELETE CASCADE,
+    result TEXT NOT NULL,                      -- ok | partial | no
+    asked_on TEXT NOT NULL,                    -- YYYY-MM-DD
+    PRIMARY KEY (student_id, question_id)
+);
+CREATE TABLE mentor_placement (
+    student_id INTEGER PRIMARY KEY REFERENCES mentor_students(id) ON DELETE CASCADE,
+    survey TEXT NOT NULL DEFAULT '{}',         -- JSON: answers to the questionnaire
+    marks TEXT NOT NULL DEFAULT '{}',          -- JSON: question key -> ok | partial | no
+    task TEXT NOT NULL DEFAULT '',             -- notes on the live-coding task
+    start_stage INTEGER,
+    updated_at TEXT NOT NULL
+)
+"""
+
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -293,8 +354,23 @@ def _v6(conn: sqlite3.Connection) -> None:
     _run(conn, V6)
 
 
+def _v7(conn: sqlite3.Connection) -> None:
+    _run(conn, V7)
+    from ..mentoring import content  # plain data, imported here to keep schema.py free of it otherwise
+
+    now = _now()
+    ids = {}
+    for sort, (key, stage, title, level, practice) in enumerate(content.TOPICS):
+        cur = conn.execute("INSERT INTO mentor_topics (key, stage, sort, title, level, practice) VALUES (?, ?, ?, ?, ?, ?)",
+                           (key, stage, sort, title, level, practice))
+        ids[key] = cur.lastrowid
+    for sort, q in enumerate(content.QUESTIONS):
+        conn.execute("INSERT INTO mentor_questions (topic_id, level, kind, text, code, answer, sort, created_at)"
+                     " VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (ids[q.topic], q.level, q.kind, q.text, q.code, q.answer, sort, now))
+
+
 # Index + 1 is the version a step brings the file to.
-STEPS: list[Callable[[sqlite3.Connection], None]] = [_v1, _v2, _v3, _v4, _v5, _v6]
+STEPS: list[Callable[[sqlite3.Connection], None]] = [_v1, _v2, _v3, _v4, _v5, _v6, _v7]
 VERSION = len(STEPS)
 
 

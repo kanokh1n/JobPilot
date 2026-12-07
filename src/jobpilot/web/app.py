@@ -977,6 +977,8 @@ async def api_last_event(request: web.Request) -> web.Response:
 
 
 def build_app(site: Site) -> web.Application:
+    from . import mentoring  # it imports the helpers above
+
     app = web.Application(middlewares=[headers, auth], client_max_size=64 * 1024)
     app[SITE] = site
     app[TEMPLATES] = _templates(site.tz)
@@ -1020,6 +1022,7 @@ def build_app(site: Site) -> web.Application:
         web.post(r"/api/chats/{id:\d+}/reply", api_chat_reply),
         web.post(r"/api/outbox/{id:\d+}/{action:retry|delete}", api_outbox),
         web.get("/api/last-event", api_last_event),
+        *mentoring.routes(),
         web.static("/static", Path(__file__).parent / "static"),
     ])
     return app

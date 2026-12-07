@@ -9,6 +9,21 @@
 </head>
 <body data-last-event="{{ last_event }}">
 {% if accounts is defined and path != '/login' %}
+{% if path.startswith('/mentoring') %}
+{% set nav_on = 'plan' if path.startswith('/mentoring/plan') else 'questions' if path.startswith('/mentoring/questions') else 'students' %}
+<header class="top mentor">
+  <a class="brand" href="/mentoring">M<i>.</i></a>
+  <nav>
+    <a href="/mentoring" class="item{{ ' on' if nav_on == 'students' }}"><b>Ученики</b><span class="cap">кто где сейчас</span></a>
+    <a href="/mentoring/plan" class="item{{ ' on' if nav_on == 'plan' }}"><b>План</b><span class="cap">этапы и темы</span></a>
+    <a href="/mentoring/questions" class="item{{ ' on' if nav_on == 'questions' }}"><b>Вопросы</b><span class="cap">банк для проверок</span></a>
+    <a href="/learn" class="item"><b>Учёба</b><span class="cap">GoLearn</span></a>
+    <span class="spacer"></span>
+  </nav>
+  <a class="section-switch" href="/">Поиск работы →</a>
+  <form method="post" action="/logout"><button class="link">Выйти</button></form>
+</header>
+{% else %}
 {% set nav_on = 'overview' if path == '/' else 'jobs' if path.startswith(('/jobs', '/application')) else 'chats' if path.startswith('/chats') else 'calendar' if path.startswith('/calendar') else 'settings' if path.startswith('/settings') else '' %}
 <header class="top">
   <a class="brand" href="/">JP.</a>
@@ -17,12 +32,13 @@
     <a href="/jobs" class="item{{ ' on' if nav_on == 'jobs' }}"><b>Вакансии</b><span class="cap">всё найденное</span></a>
     <a href="/chats" class="item{{ ' on' if nav_on == 'chats' }}"><b>Чаты{% if unread %}<span class="badge">{{ unread }}</span>{% endif %}</b><span class="cap">переписка hh</span></a>
     <a href="/calendar" class="item{{ ' on' if nav_on == 'calendar' }}"><b>Календарь</b><span class="cap">собеседования</span></a>
-    <a href="/learn" class="item"><b>Учёба</b><span class="cap">GoLearn</span></a>
     <span class="spacer"></span>
     <a href="/settings" class="item{{ ' on' if nav_on == 'settings' }}"><b>Настройки</b><span class="cap">как бот ищет</span></a>
   </nav>
+  <a class="section-switch" href="/mentoring">Менторинг →</a>
   <form method="post" action="/logout"><button class="link">Выйти</button></form>
 </header>
+{% endif %}
 {% endif %}
 <div id="fresh" class="fresh" hidden>Есть новые данные. <a href="">Обновить</a></div>
 <main>

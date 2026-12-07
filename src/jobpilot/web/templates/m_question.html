@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Вопрос' if row else 'Новый вопрос' }} · Менторинг{% endblock %}
+{% block body %}
+<p class="crumbs"><a href="{{ back }}">← назад</a></p>
+<h1 class="page-h">{{ 'Вопрос' if row else 'Новый вопрос' }}</h1>
+<form class="panel form narrow" data-api="/api/mentoring/questions{% if row %}/{{ row.id }}{% endif %}" {% if not row %}data-go="/mentoring/questions?topic={{ topic_id or '' }}"{% endif %}>
+  <label>Тема
+    <select name="topic_id" required>
+      <option value="">—</option>
+      {% for t in topics %}<option value="{{ t.id }}" {% if t.id == topic_id %}selected{% endif %}>{{ t.stage }} · {{ t.title }}</option>{% endfor %}
+    </select></label>
+  <div class="row">
+    <label>Уровень
+      <select name="level">{% for k, v in LEVELS.items() %}<option value="{{ k }}" {% if row and row.level == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    <label>Формат
+      <select name="kind">{% for k, v in KINDS.items() %}<option value="{{ k }}" {% if row and row.kind == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+  </div>
+  <label>Вопрос <textarea name="text" rows="3" required maxlength="2000">{{ row.text if row else '' }}</textarea></label>
+  <label>Код <span class="muted small">(необязательно)</span> <textarea name="code" rows="6" class="mono" maxlength="4000">{{ row.code if row else '' }}</textarea></label>
+  <label>Ответ <textarea name="answer" rows="4" maxlength="4000">{{ row.answer if row else '' }}</textarea></label>
+  <p class="error" hidden></p>
+  <div class="actions">
+    <button>Сохранить</button>
+    {% if row %}<button type="button" class="danger" data-post="/api/mentoring/questions/{{ row.id }}/delete" data-confirm="Удалить вопрос? Отметки учеников по нему тоже удалятся." data-go="/mentoring/questions">Удалить</button>{% endif %}
+  </div>
+</form>
+{% endblock %}

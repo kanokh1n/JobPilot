@@ -163,7 +163,7 @@ document.querySelectorAll(".chat-open .thread, .panel .thread").forEach((t) => {
       try {
         await send(form.dataset.api, body);
         if (button) button.textContent = "Сохранено ✓";
-        setTimeout(() => location.reload(), 400);
+        setTimeout(() => { if (form.dataset.go) location.href = form.dataset.go; else location.reload(); }, 400);
       } catch (err) { showError(form, err); }
     });
   });
@@ -192,6 +192,48 @@ document.querySelectorAll(".chat-open .thread, .panel .thread").forEach((t) => {
         const st = row.querySelector(".st");
         if (st) { st.className = "st b-" + VERDICT[value][0]; st.textContent = VERDICT[value][1]; }
       } catch (err) { btn.classList.add("failed"); }
+    });
+  });
+})();
+
+// Mentoring: a progress row saves each field on change; question marks toggle like the verdicts.
+(function () {
+  async function send(url, body) {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (r.status === 401) { location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search); throw new Error("login"); }
+    if (!r.ok) throw new Error(await r.text());
+    return r.json();
+  }
+  function flash(el, ok) {
+    el.classList.remove("saved", "failed");
+    el.classList.add(ok ? "saved" : "failed");
+    if (ok) setTimeout(() => el.classList.remove("saved"), 1200);
+  }
+  document.querySelectorAll("[data-save-url]").forEach((row) => {
+    row.querySelectorAll("[name]").forEach((el) => {
+      let saved = el.value;
+      async function save() {
+        if (el.value === saved) return;
+        try {
+          const res = await send(row.dataset.saveUrl, { [el.name]: el.value });
+          saved = el.value; flash(el, true);
+          if (el.name === "status") row.className = "ms-" + res.status;
+        } catch (e) { flash(el, false); el.title = e.message; }
+      }
+      el.addEventListener("change", save);
+      if (el.tagName === "INPUT" && el.type !== "date") {
+        el.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); el.blur(); } });
+      }
+    });
+  });
+  document.querySelectorAll("[data-mark-url] [data-mark]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const item = btn.closest("[data-mark-url]");
+      const value = btn.classList.contains("on") ? null : btn.dataset.mark;
+      try {
+        await send(item.dataset.markUrl, { result: value });
+        item.querySelectorAll("[data-mark]").forEach((b) => b.classList.toggle("on", b.dataset.mark === value));
+      } catch (e) { flash(btn, false); }
     });
   });
 })();

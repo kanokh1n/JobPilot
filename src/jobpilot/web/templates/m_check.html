@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Проверка: {{ topic.title }} · {{ row.name }}{% endblock %}
+{% block body %}
+<p class="crumbs"><a href="/mentoring/students/{{ row.id }}">← {{ row.name }}</a></p>
+<div class="ov-head">
+  <h1 class="page-h">{{ topic.title }} <em>{{ row.name }}</em></h1>
+  <p class="muted">этап {{ topic.stage }}{% if stage %} · {{ stage.title }}{% endif %} · сейчас: {{ STATUSES[p.status] if p else STATUSES.todo }}{% if p and p.score %}, оценка {{ p.score }}{% endif %}</p>
+</div>
+{% if p and p.weak %}<p class="banner">В прошлый раз плавал: {{ p.weak }}</p>{% endif %}
+{% if topic.practice %}<p><span class="cap">практика</span><br>{{ topic.practice }}</p>{% endif %}
+
+<p class="muted small">Ответ спрятан под вопросом. Отмечай, как ответил: «да», «частично», «нет»; повторный клик снимает отметку. Отметки запоминаются, и в следующий раз видно, что уже спрашивал.</p>
+
+<section class="panel">
+  <h3>Вопросы <span class="muted small">{{ items | length }} · да {{ tally.ok }} · частично {{ tally.partial }} · нет {{ tally.no }}</span>
+    <a class="cap" href="/mentoring/questions/new?topic={{ topic.id }}">+ вопрос</a></h3>
+  <ol class="qlist">
+  {% for i in items %}
+    {% set q = i.q %}
+    <li data-mark-url="/api/mentoring/students/{{ row.id }}/asked/{{ q.id }}">
+      <div class="qhead">
+        <span class="tag lv-{{ q.level }}">{{ LEVELS[q.level] }}</span><span class="tag">{{ KINDS[q.kind] }}</span>
+        {% if i.a %}<span class="muted small">спрашивал {{ i.a.asked_on[8:10] }}.{{ i.a.asked_on[5:7] }}</span>{% endif %}
+        <span class="marks">
+          {% for k, label in [('ok', 'да'), ('partial', 'частично'), ('no', 'нет')] %}
+          <button type="button" class="ghost m-{{ k }}{{ ' on' if i.a and i.a.result == k }}" data-mark="{{ k }}">{{ label }}</button>
+          {% endfor %}
+        </span>
+      </div>
+      <p class="qtext">{{ q.text }}</p>
+      {% if q.code %}<pre class="code">{{ q.code }}</pre>{% endif %}
+      {% if q.answer %}<details class="answer"><summary>ответ</summary><p>{{ q.answer }}</p></details>{% endif %}
+      <a class="cap edit" href="/mentoring/questions/{{ q.id }}">править</a>
+    </li>
+  {% else %}
+    <li class="muted">По этой теме вопросов пока нет. <a href="/mentoring/questions/new?topic={{ topic.id }}">Добавить</a></li>
+  {% endfor %}
+  </ol>
+</section>
+
+<form class="panel form narrow" data-api="/api/mentoring/students/{{ row.id }}/check/{{ topic.id }}">
+  <h3>Итог проверки</h3>
+  <div class="row">
+    <label>Оценка
+      <select name="score" required>
+        <option value="">—</option>
+        {% for n, l in [(5, '5 · уверенно'), (4, '4 · с мелкими пробелами'), (3, '3 · плавает'), (2, '2 · слабо'), (1, '1 · не знает')] %}
+        <option value="{{ n }}" {% if p and p.score == n %}selected{% endif %}>{{ l }}</option>{% endfor %}
+      </select></label>
+  </div>
+  <label>Где плавает <textarea name="weak" rows="2" maxlength="2000">{{ p.weak if p else '' }}</textarea></label>
+  <p class="muted small">4–5: тема сдана. 3 и ниже: статус «повторить», повтор через 14 дней.</p>
+  <p class="error" hidden></p>
+  <div class="actions"><button>Сохранить итог</button></div>
+</form>
+{% endblock %}
