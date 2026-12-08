@@ -34,6 +34,8 @@ class Source:
     enabled: bool = True
     builtin: bool = False
     note: str = ""
+    match_summary: bool = False   # also look for the words in the description (WWR: Go is rarely in the title)
+    remote: bool = False          # remote board: mark jobs whose country does not fit Armenia, see region.py
 
 
 # Serbia (checked on the live feeds 22.10.2026). HelloWorld: ~15-20 latest IT jobs, ttl 15 min. Startit: ~10
@@ -46,10 +48,19 @@ BUILTIN: tuple[Source, ...] = (
            note="кураторская доска, 6–10 вакансий"),
     Source("infostud", "Poslovi Infostud", "RS", "https://rss.infostud.com/poslovi/", 60, enabled=False,
            builtin=True, note="20 новейших вакансий всех профессий, без фильтра по IT; IT-вакансии группы Infostud есть на HelloWorld"),
+    # Remote boards (checked 08.12.2026). GolangProjects: 15 newest, Go only, no pubDate, "Role @ Company",
+    # the place starts the description. WWR back-end: ~37 jobs, "Company: Role", <region>/<country>/<skills>;
+    # Go is mostly only in the description, so the words are looked for there too.
+    Source("golangprojects", "GolangProjects", "WW", "https://www.golangprojects.com/rss.xml", 120, builtin=True,
+           remote=True, note="только Go, 15 свежих вакансий, удалёнка и офисы по миру"),
+    Source("wwr-backend", "We Work Remotely: Back-End", "WW",
+           "https://weworkremotely.com/categories/remote-back-end-programming-jobs.rss", 120, builtin=True,
+           match_summary=True, remote=True,
+           note="удалённый back-end, ~37 вакансий; Go ищется и в описании, страны найма помечаются"),
 )
 
 COUNTRIES = {"RS": "Сербия", "AM": "Армения", "ME": "Черногория", "DE": "Германия", "PL": "Польша",
-             "NL": "Нидерланды", "CY": "Кипр", "GE": "Грузия", "HIRIFY": "Hirify", "": "без страны"}
+             "NL": "Нидерланды", "CY": "Кипр", "GE": "Грузия", "HIRIFY": "Hirify", "WW": "Удалёнка", "": "без страны"}
 
 _KEY = re.compile(r"[a-z0-9][a-z0-9_-]{1,31}")
 

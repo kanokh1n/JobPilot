@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import random
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -13,6 +14,7 @@ import httpx
 
 from ..core.db import Database, FeedJob
 from ..filters import Filters, is_lead
+from . import region
 from . import sources as feed_sources
 from .parse import MAX_BYTES, FeedError, FeedItem, job_hash, parse
 from .sources import Source
@@ -41,10 +43,48 @@ def feed_filters(db: Database) -> Filters:
                    exclude=feed_sources.words(db, feed_sources.EXCLUDE), require_marker=False, min_length=0)
 
 
-def matches(filters: Filters, item: FeedItem) -> bool:
-    """Words are looked for in the title and the categories only: in English descriptions "go" is
-    mostly the verb, and "junior" turns up in senior jobs ("mentor juniors")."""
-    return not is_lead(item.title) and filters.match(" \n".join([item.title, *item.categories]))
+def _in_summary(words: list[str], summary: str) -> bool:
+    """A word in a description. Short words count only when written with a capital ("Go", not "go to"),
+    and never as "Go-to-market" / "Go to"."""
+    for word in words:
+        if len(word) <= 3 and word.isalpha():
+            pattern = r"(?<![\w-])" + re.escape(word.capitalize()) + r"(?![\w-])(?!\s+to\b)"
+            if re.search(pattern, summary) or re.search(r"(?<![\w-])" + re.escape(word.upper()) + r"(?![\w-])", summary):
+                return True
+        elif re.search(r"(?<!\w)" + re.escape(word.lower()) + r"(?!\w)", summary.lower()):
+            return True
+    return False
+
+
+def matches(filters: Filters, item: FeedItem, source: Source | None = None) -> bool:
+    """Words are looked for in the title and the categories: in English descriptions "go" is mostly the verb,
+    and "junior" turns up in senior jobs ("mentor juniors"). A feed with `match_summary` (WWR, where Go is
+    rarely in the title) also takes jobs whose description names a word, see _in_summary; the excluded words
+    still count only in the title and categories."""
+    if is_lead(item.title):
+        return False
+    head = " \n".join([item.title, *item.categories])
+    if filters.match(head):
+        return True
+    if not (source and source.match_summary and filters.include and (item.text or item.summary)):
+        return False
+    return Filters(exclude=filters.exclude, require_marker=False, min_length=0).match(head) \
+        and _in_summary(filters.include, item.text or item.summary)
+
+
+def prepare(item: FeedItem, source: Source) -> FeedItem:
+    """Remote boards: fill the place and mark jobs whose country does not fit Armenia (kept, not dropped)."""
+    if not source.remote:
+        return item
+    if item.hiring_in or item.region:
+        item.location = region.mark(item.location or item.hiring_in or item.region, item.hiring_in, item.region)
+    else:
+        place = item.location or region.place_from_text(item.summary)
+        if place and region.guessed_fits(place) is False:
+            item.location = region.mark(place)
+        elif place and not item.location and len(place) <= 60:
+            item.location = place
+    return item
 
 
 def _parse_time(value: str | None) -> datetime | None:
@@ -116,8 +156,9 @@ class FeedPoller:
                 if store:
                     filters = feed_filters(self._db)
                     for item in feed.items:
+                        prepare(item, source)
                         job = self._db.add_feed_job(source.key, source.country, item,
-                                                    job_hash(item.title, item.company), matches(filters, item))
+                                                    job_hash(item.title, item.company), matches(filters, item, source))
                         if job is None:
                             continue
                         result.stored += 1
@@ -126,7 +167,8 @@ class FeedPoller:
                 else:
                     filters = feed_filters(self._db)
                     result.new = [FeedJob(0, source.key, source.country, i.title, i.company, i.location, i.url,
-                                          i.summary, matches(filters, i)) for i in feed.items]
+                                          i.summary, matches(filters, i, source))
+                                  for i in (prepare(i, source) for i in feed.items)]
         except (httpx.HTTPError, FeedError) as e:
             result.status, result.error = "error", (str(e) or type(e).__name__)[:300]
         if not store:

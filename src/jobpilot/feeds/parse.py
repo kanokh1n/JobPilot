@@ -33,6 +33,9 @@ class FeedItem:
     summary: str = ""
     categories: list[str] = field(default_factory=list)
     published_at: str | None = None   # ISO, UTC
+    region: str = ""                  # WWR <region>, e.g. "Anywhere in the World"
+    hiring_in: str = ""               # WWR <country>: where the employer hires, e.g. "🇧🇷 Brazil, 🇨🇦 Canada"
+    text: str = field(default="", repr=False)   # the whole description, for matching words; not stored
 
 
 @dataclass
@@ -127,6 +130,11 @@ def _item(el: ET.Element, atom: bool) -> FeedItem | None:
         categories = ["".join(c.itertext()).strip() for c in _children(el, "category")]
         # Not dc:creator / author: in WordPress feeds (Startit) that is the person who posted it.
         company = _text(el, "company", "employer", "hiringorganization")
+        # WWR: skills are tags like categories, the title is "Company: Role".
+        categories += [s.strip() for s in re.split(r"[,;]", _text(el, "skills")) if s.strip()]
+        if not company and _children(el, "region") and ": " in title:
+            company, title = (p.strip() for p in title.split(": ", 1))
+    region, hiring_in = _text(el, "region"), _text(el, "country")
     location = _text(el, "location", "city", "joblocation")
     external_id = _text(el, "guid", "id") or url or title
     if not title or not (url or external_id):
@@ -142,7 +150,8 @@ def _item(el: ET.Element, atom: bool) -> FeedItem | None:
         external_id=external_id[:300], title=title[:300], url=(url or external_id).strip()[:500],
         company=clean(company)[:120], location=clean(location)[:120], summary=clean(summary, SUMMARY_CHARS),
         categories=[c for c in dict.fromkeys(clean(c)[:60] for c in categories) if c][:15],
-        published_at=_date(published),
+        published_at=_date(published), region=clean(region)[:120], hiring_in=clean(hiring_in)[:300],
+        text=clean(summary, 30000),
     )
 
 

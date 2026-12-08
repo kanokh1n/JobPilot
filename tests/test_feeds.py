@@ -87,8 +87,8 @@ def test_parse_refuses_html_and_entities():
 def test_sources_settings_and_extra_lines(tmp_path):
     db = Database(tmp_path / "t.db")
     keys = [s.key for s in sources.all_sources(db)]
-    assert keys == ["helloworld", "startit", "infostud"]
-    assert {s.country for s in sources.all_sources(db)} == {"RS"}
+    assert keys == ["helloworld", "startit", "infostud", "golangprojects", "wwr-backend"]
+    assert {s.country for s in sources.all_sources(db)} == {"RS", "WW"}
     db.set(sources.OVERRIDES, json.dumps({"startit": {"enabled": False, "interval": 1}}))
     startit = sources.all_sources(db)[1]
     assert not startit.enabled and startit.interval == sources.MIN_INTERVAL
@@ -182,7 +182,8 @@ def test_round_skips_paused_disabled_and_dedupes_across_feeds(tmp_path):
         return httpx.Response(200, content=RSS)
 
     poller = _poller(db, handler, clock)
-    db.set(sources.OVERRIDES, json.dumps({"startit": {"enabled": False}, "infostud": {"enabled": True, "url": "https://rss.infostud.com/x"}}))
+    db.set(sources.OVERRIDES, json.dumps({"startit": {"enabled": False}, "infostud": {"enabled": True, "url": "https://rss.infostud.com/x"},
+                                          "golangprojects": {"enabled": False}, "wwr-backend": {"enabled": False}}))
 
     async def main():
         db.set(sources.PAUSED, "1")
