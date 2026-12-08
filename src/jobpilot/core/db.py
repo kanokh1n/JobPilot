@@ -12,7 +12,7 @@ from . import stages
 from .schema import migrate
 
 DEFAULTS = {
-    "include": json.dumps(["php", "go", "golang", "go lang"]),
+    "include": json.dumps(["go", "golang", "go lang"]),
     "exclude": json.dumps(["стажер", "стажёр", "джуниор", "junior", "intern"]),
     "mode": "digest",
     "digest_time": "09:00",

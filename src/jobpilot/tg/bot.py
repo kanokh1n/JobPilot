@@ -15,7 +15,7 @@ from .notifier import Notifier
 
 HELP = (
     "/filters: текущие фильтры\n"
-    "/include php, go: слова, из которых нужно хотя бы одно\n"
+    "/include go, golang: слова, из которых нужно хотя бы одно\n"
     "/exclude junior, стажёр: слова, которые отбрасывают вакансию\n"
     "/mode realtime|digest: сразу или пачкой\n"
     "/digest_time 09:00: время дайджеста\n"

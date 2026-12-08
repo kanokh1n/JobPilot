@@ -15,7 +15,7 @@ from jobpilot.web.app import Site, build_app
 
 RSS = b"""<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"><channel><title>HelloWorld.rs</title><ttl>15</ttl>
-<item><title>Senior PHP Developer - Acme d.o.o.</title><link>https://www.helloworld.rs/posao/1</link>
+<item><title>Senior Go Developer - Acme d.o.o.</title><link>https://www.helloworld.rs/posao/1</link>
 <guid isPermaLink="false">hw-1</guid><pubDate>Wed, 22 Oct 2026 10:00:00 +0200</pubDate>
 <description>&lt;p&gt;Laravel &amp;amp; MySQL&lt;/p&gt;&lt;p&gt;Beograd&lt;/p&gt;</description></item>
 <item><title>Junior Go Engineer</title><link>https://www.helloworld.rs/posao/2</link><guid>hw-2</guid></item>
@@ -42,7 +42,7 @@ def test_parse_rss_wordpress_and_atom():
     feed = parse(RSS)
     assert feed.ttl == 15 and len(feed.items) == 3
     first = feed.items[0]
-    assert (first.title, first.company, first.external_id) == ("Senior PHP Developer", "Acme d.o.o.", "hw-1")
+    assert (first.title, first.company, first.external_id) == ("Senior Go Developer", "Acme d.o.o.", "hw-1")
     assert first.summary == "Laravel & MySQL\nBeograd"
     assert first.published_at == "2026-10-22T08:00:00+00:00"
 
@@ -135,7 +135,7 @@ def test_poll_stores_matches_and_uses_conditional_get(tmp_path):
         first = await poller.poll(hw)
         assert first.status == "ok" and first.first and first.items == 3 and first.stored == 3
         # PHP matches; "Junior Go" is excluded; "go" in the analyst's description does not count
-        assert [j.title for j in first.new] == ["Senior PHP Developer"]
+        assert [j.title for j in first.new] == ["Senior Go Developer"]
         state = sources.state(db, hw.key)
         assert state["etag"] == '"v1"' and state["ttl"] == 15
         assert not is_due(state, clock.now + timedelta(minutes=29))
@@ -147,7 +147,7 @@ def test_poll_stores_matches_and_uses_conditional_get(tmp_path):
 
     asyncio.run(main())
     assert db.conn.execute("SELECT COUNT(*) FROM feed_jobs").fetchone()[0] == 3
-    assert [j.title for j in db.feed_unsent()] == ["Senior PHP Developer"]
+    assert [j.title for j in db.feed_unsent()] == ["Senior Go Developer"]
 
 
 def test_errors_back_off_and_retry_after(tmp_path):

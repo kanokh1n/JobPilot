@@ -19,7 +19,7 @@ MIN_INTERVAL = 15               # minutes; nothing is asked for more often, what
 MAX_INTERVAL = 7 * 24 * 60
 
 DEFAULT_WORDS = {
-    INCLUDE: ["php", "go", "golang", "laravel", "symfony"],
+    INCLUDE: ["go", "golang", "go lang"],
     EXCLUDE: ["junior", "intern", "internship", "praksa", "praktikant", "стажер", "стажёр"],
 }
 

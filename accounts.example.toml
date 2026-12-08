@@ -18,9 +18,9 @@ search_every_hours = 3  # load the search pages this often, passes in between re
 
 [[account]]
 name = "go"
-queries = ["Go developer", "Golang", "Go backend", "PHP backend"]
+queries = ["Go developer", "Golang", "Go backend"]
 resumes = { ru = "Go-разработчик", en = "Go Developer" }
-include = ["go", "golang", "go lang", "php"]
+include = ["go", "golang", "go lang"]
 exclude = ["стажер", "джуниор", "джун", "junior", "intern", "trainee"]
 start_limit = 20
 max_limit = 40
