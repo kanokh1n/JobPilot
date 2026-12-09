@@ -10,7 +10,7 @@ from jobpilot.db import Database
 from jobpilot.feeds import region, sources
 from jobpilot.feeds.jsonfeeds import parse_any, parse_jsonld, parse_remoteok
 from jobpilot.feeds.parse import FeedError
-from jobpilot.feeds.poll import FeedPoller, feed_filters, matches, prepare
+from jobpilot.feeds.poll import FeedPoller, feed_filters, is_dev_role, matches, prepare
 
 REMOTEOK = json.dumps([
     {"last_updated": 1796716800, "legal": "API Terms of Service: link back to Remote OK and mention it as a source."},
@@ -28,8 +28,8 @@ REMOTEOK = json.dumps([
     {"id": "1005", "company": "Buoyant", "position": "Senior Software Engineer, Kubernetes Control Plane",
      "tags": ["golang", "kubernetes"], "description": "<p>Our control plane is written in Go.</p>", "location": "Remote",
      "url": "https://remoteOK.com/remote-jobs/1005"},
-    {"id": "1006", "company": "Epsilon", "position": "Account Director", "tags": ["golang", "sales"],
-     "description": "Ready to go to market? Let's go!", "location": "Worldwide",
+    {"id": "1006", "company": "Epsilon", "position": "Interpreters, All Languages", "tags": ["translation"],
+     "description": "Go beyond words. Go global with us.", "location": "Worldwide",
      "url": "https://remoteOK.com/remote-jobs/1006"},
     {"id": "1004", "slug": "remote-junior-go-developer-delta-1004", "company": "Delta",
      "position": "Junior Go Developer", "tags": [], "location": ""},
@@ -59,7 +59,9 @@ REMOTEBOARD_LINKS = b"""<html><head><script type='application/ld+json'>
  {"@type":"ListItem","position":1,"name":"Associate Backend Engineer at GitLab","url":"https://remoteboard.com/job/go-1"},
  {"@type":"ListItem","position":2,"name":"Associate Backend Engineer at GitLab","url":"https://remoteboard.com/job/go-1"},
  {"@type":"ListItem","position":3,"name":"Product Growth Engineer at Tailscale","url":"https://remoteboard.com/job/staff-2"},
- {"@type":"ListItem","position":4,"name":"Junior Engineer at Bestow","url":"https://remoteboard.com/job/jr-3"}]}
+ {"@type":"ListItem","position":4,"name":"Junior Engineer at Bestow","url":"https://remoteboard.com/job/jr-3"},
+ {"@type":"ListItem","position":5,"name":"Senior Corporate Counsel at Docker","url":"https://remoteboard.com/job/law-4"},
+ {"@type":"ListItem","position":6,"name":"Senior/Staff Engineer | Agent Shield at Twilio","url":"https://remoteboard.com/job/tw-5"}]}
 </script></head></html>"""
 
 
@@ -69,7 +71,7 @@ def _source(key):
 
 def test_builtin_json_sources():
     ok, board = _source("remoteok"), _source("remoteboard")
-    assert ok.url == "https://remoteok.com/api?tag=golang" and ok.remote and ok.match_summary and not ok.topic_only
+    assert ok.url == "https://remoteok.com/api?tag=golang" and ok.remote and ok.dev_only and not ok.match_summary
     assert board.url == "https://remoteboard.com/remote-jobs-golang" and board.interval >= 360 and board.topic_only
     assert ok.country == board.country == "WW" and ok.enabled and board.enabled
 
@@ -82,7 +84,7 @@ def test_remoteok_parsed():
     assert acme.url.startswith("https://remoteOK.com/remote-jobs/")   # link back to Remote OK
     assert acme.published_at == "2026-12-08T08:00:00+00:00"
     assert acme.summary == "Теги: golang, backend, senior\nWe use Go & Postgres."
-    assert acme.categories == [] and acme.text == "We use Go & Postgres."   # tags never count for the words
+    assert acme.categories == ["golang"] and beta.categories == ["golang"]   # only the Go tag is kept
     assert gamma.published_at == "2026-12-07T08:00:00+00:00"
     assert delta.url == "https://remoteok.com/remote-jobs/remote-junior-go-developer-delta-1004"
 
@@ -93,8 +95,8 @@ def test_remoteok_words_on_title_and_description_and_region(tmp_path):
     acme, beta, gamma, buoyant, epsilon, delta = (prepare(i, ok) for i in parse_remoteok(REMOTEOK).items)
     assert matches(filters, acme, ok)
     assert not matches(filters, beta, ok)        # HR job with the golang tag
-    assert matches(filters, buoyant, ok)         # "Go" only in the description
-    assert not matches(filters, epsilon, ok)     # "go to market"; golang only in the tags
+    assert matches(filters, buoyant, ok)         # Go only in the tag, developer title
+    assert not matches(filters, epsilon, ok)     # "Go" in the description does not count
     assert matches(filters, gamma, ok)
     assert not matches(filters, delta, ok)       # junior
     assert acme.location == "Worldwide"
@@ -119,9 +121,12 @@ def test_remoteboard_plain_links_deduped_and_all_on_topic(tmp_path):
     assert [(i.title, i.company, i.url) for i in items] == [
         ("Associate Backend Engineer", "GitLab", "https://remoteboard.com/job/go-1"),
         ("Product Growth Engineer", "Tailscale", "https://remoteboard.com/job/staff-2"),
-        ("Junior Engineer", "Bestow", "https://remoteboard.com/job/jr-3")]
+        ("Junior Engineer", "Bestow", "https://remoteboard.com/job/jr-3"),
+        ("Senior Corporate Counsel", "Docker", "https://remoteboard.com/job/law-4"),
+        ("Senior/Staff Engineer | Agent Shield", "Twilio", "https://remoteboard.com/job/tw-5")]
     filters, board = feed_filters(Database(tmp_path / "db.sqlite")), _source("remoteboard")
-    assert [matches(filters, i, board) for i in items] == [True, True, False]   # no "Go" needed, junior still out
+    # no "Go" needed; junior and non-developer jobs stay out
+    assert [matches(filters, i, board) for i in items] == [True, True, False, False, True]
     assert not matches(filters, items[0], _source("helloworld"))
 
 
@@ -153,3 +158,12 @@ def test_poll_reads_remoteok(tmp_path):
     assert result.status == "ok" and result.items == 6 and result.stored == 6
     assert [j.company for j in result.new] == ["Acme", "Gamma", "Buoyant"]
     assert "application/json" in seen["accept"]
+
+
+def test_dev_role_titles():
+    for title in ("Associate Backend Engineer", "Senior Golang Developer", "SRE", "Full-Stack Engineer (Go)",
+                  "Product Growth Engineer", "Software Engineer, Infrastructure"):
+        assert is_dev_role(title), title
+    for title in ("Head of Developer GTM", "Senior Product Manager", "Senior Corporate Counsel",
+                  "Developer Relations Engineer", "Solutions Engineer", "Interpreters, All Languages"):
+        assert not is_dev_role(title), title

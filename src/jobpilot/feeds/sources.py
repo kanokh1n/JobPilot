@@ -37,7 +37,8 @@ class Source:
     match_summary: bool = False   # also look for the words in the description (WWR: Go is rarely in the title)
     remote: bool = False          # remote board: mark jobs whose country does not fit Armenia, see region.py
     topic_only: bool = False      # the board lists only jobs on our topic (RemoteBoard Go page, titles without
-                                  # "Go"): every job counts unless the title has an excluded word
+                                  # "Go"): every developer job counts unless the title has an excluded word
+    dev_only: bool = False        # take only developer titles (Remote OK lists sales, HR, interpreters too)
 
 
 # Serbia (checked on the live feeds 22.10.2026). HelloWorld: ~15-20 latest IT jobs, ttl 15 min. Startit: ~10
@@ -59,16 +60,16 @@ BUILTIN: tuple[Source, ...] = (
            "https://weworkremotely.com/categories/remote-back-end-programming-jobs.rss", 120, builtin=True,
            match_summary=True, remote=True,
            note="удалённый back-end, ~37 вакансий; Go ищется и в описании, страны найма помечаются"),
-    # JSON, not RSS (checked 08.12.2026). Remote OK: their RSS is gone (410), /api?tag=golang gives ~30 jobs, the
-    # tag is put on HR and design jobs too, so the words are matched on the title and description; their terms ask to link
+    # JSON, not RSS (checked 08.12.2026). Remote OK: their RSS is gone (410), /api ignores ?tag= and gives ~30 jobs
+    # of all kinds, so a job needs Go in the title or the golang tag and a developer title; their terms ask to link
     # to the job on Remote OK and name them (url is their page, the name goes with every message).
     # RemoteBoard: the Go page carries a schema.org ItemList of links "Role at Company" (20 newest of ~300), no
     # description, so every job of the page counts; read rarely.
     Source("remoteok", "Remote OK", "WW", "https://remoteok.com/api?tag=golang", 120, builtin=True, remote=True,
-           match_summary=True, note="JSON API, тег golang; Go ищется в названии и описании (не в тегах), ссылка ведёт на Remote OK"),
+           dev_only=True, note="JSON API (отдаёт все вакансии); берутся разработчики с Go в названии или с тегом golang, ссылка ведёт на Remote OK"),
     Source("remoteboard", "RemoteBoard", "WW", "https://remoteboard.com/remote-jobs-golang", 360, builtin=True,
            remote=True, topic_only=True,
-           note="страница Go-вакансий, 20 свежих из разметки JSON-LD; все считаются подходящими, кроме слов-исключений"),
+           note="страница Go-вакансий, 20 свежих из разметки JSON-LD; подходят все разработчики, кроме слов-исключений"),
 )
 
 COUNTRIES = {"RS": "Сербия", "AM": "Армения", "ME": "Черногория", "DE": "Германия", "PL": "Польша",

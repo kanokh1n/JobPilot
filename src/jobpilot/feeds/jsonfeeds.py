@@ -1,8 +1,9 @@
 """Job boards that have no RSS: the Remote OK JSON API and pages with schema.org JSON-LD (RemoteBoard).
 
 `parse_any` looks at the answer itself, so the poller, `feeds-check` and the feeds added on the site read
-all three kinds the same way. The tags of these boards are not passed on as categories: Remote OK puts
-"golang" on HR and design jobs too, so the words are matched on the title and the description text.
+all three kinds the same way. Remote OK ignores ?tag= and returns all its jobs, so of their tags only "golang"/"go" is passed on as a
+category, and the feed takes only developer titles (Source.dev_only). Descriptions are not searched: in
+English text "Go" starts sentences.
 """
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ import json
 import re
 from datetime import datetime, timezone
 
-from .parse import MAX_BYTES, SUMMARY_CHARS, Feed, FeedError, FeedItem, _split_title, clean, parse
+from .parse import MAX_BYTES, SUMMARY_CHARS, Feed, FeedError, FeedItem, clean, parse
 
 _LD = re.compile(rb"<script[^>]*type\s*=\s*[\"']application/ld\+json[\"'][^>]*>(.*?)</script>", re.I | re.S)
 
@@ -53,6 +54,17 @@ def _summary(description: str, tags: list[str]) -> str:
     return text[:SUMMARY_CHARS].rstrip() + "…" if len(text) > SUMMARY_CHARS else text
 
 
+_GO_TAGS = {"go", "golang", "go lang"}
+
+
+def _role_at_company(name: str) -> tuple[str, str]:
+    """RemoteBoard: "Senior/Staff Engineer | Agent Shield at Twilio" -> the role and Twilio (the last " at ")."""
+    role, sep, company = name.rpartition(" at ")
+    if sep and role.strip() and 1 < len(company.strip()) <= 80:
+        return role.strip(), company.strip()
+    return name, ""
+
+
 def parse_remoteok(data: bytes) -> Feed:
     """remoteok.com/api: a JSON list, the first element is their legal notice, the rest are jobs.
     Their terms ask to link back to the job on Remote OK and to name them: `url` is their page."""
@@ -80,8 +92,8 @@ def parse_remoteok(data: bytes) -> Feed:
         items.append(FeedItem(
             external_id=(f"remoteok-{job_id}" if job_id else url)[:300], title=title[:300], url=(url or job_id)[:500],
             company=clean(_str(row.get("company")))[:120], location=location, hiring_in=location,
-            summary=_summary(_str(row.get("description")), tags), categories=[],
-            text=clean(_str(row.get("description"))),   # for match_summary: the description without the tags
+            summary=_summary(_str(row.get("description")), tags),
+            categories=[t for t in tags if t.lower() in _GO_TAGS],   # only the Go tag counts for the words
             published_at=_iso(row.get("date")) or _iso(row.get("epoch")),
         ))
     return Feed("Remote OK", None, items)
@@ -150,7 +162,7 @@ def parse_jsonld(data: bytes) -> Feed:
                 published = _iso(node.get("datePosted"))
             elif "ListItem" in kinds and isinstance(node.get("url"), str) and not isinstance(node.get("item"), dict):
                 name, url, ident = clean(_str(node.get("name"))), _str(node.get("url")), ""
-                name, company = _split_title(name)      # RemoteBoard: "Backend Engineer at GitLab"
+                name, company = _role_at_company(name)
                 location = hiring = summary = ""
                 published = None
             else:

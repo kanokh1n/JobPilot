@@ -57,13 +57,31 @@ def _in_summary(words: list[str], summary: str) -> bool:
     return False
 
 
+_DEV_ROLE = re.compile(
+    r"(?<!\w)(engineer\w*|developer\w*|programmer|swe|sre|devops|architect|back[- ]?end|full[- ]?stack|"
+    r"golang|go|software|разработчик\w*|программист\w*)(?!\w)", re.I)
+
+
+_NOT_DEV = re.compile(
+    r"(?<!\w)(gtm|go[- ]to[- ]market|relations|advocate|evangelist|marketing|sales|account|recruit\w*|counsel|"
+    r"legal|product manager|head of|director|vp|support|success|solutions? engineer)(?!\w)", re.I)
+
+
+def is_dev_role(title: str) -> bool:
+    """A developer job by its title (Remote OK and RemoteBoard also list sales, legal, HR, interpreters,
+    "Head of Developer GTM")."""
+    return bool(_DEV_ROLE.search(title)) and not _NOT_DEV.search(title)
+
+
 def matches(filters: Filters, item: FeedItem, source: Source | None = None) -> bool:
     """Words are looked for in the title and the categories: in English descriptions "go" is mostly the verb,
     and "junior" turns up in senior jobs ("mentor juniors"). A feed with `match_summary` (WWR, where Go is
     rarely in the title) also takes jobs whose description names a word, see _in_summary; the excluded words
     still count only in the title and categories. A `topic_only` board (RemoteBoard's Go page) takes every
-    job without an excluded word."""
+    developer job without an excluded word; `dev_only` (Remote OK) takes developer titles only."""
     if is_lead(item.title):
+        return False
+    if source and (source.dev_only or source.topic_only) and not is_dev_role(item.title):
         return False
     head = " \n".join([item.title, *item.categories])
     if filters.match(head):
