@@ -87,7 +87,7 @@ def test_parse_refuses_html_and_entities():
 def test_sources_settings_and_extra_lines(tmp_path):
     db = Database(tmp_path / "t.db")
     keys = [s.key for s in sources.all_sources(db)]
-    assert keys == ["helloworld", "startit", "infostud", "golangprojects", "wwr-backend"]
+    assert keys == ["helloworld", "startit", "infostud", "golangprojects", "wwr-backend", "remoteok", "remoteboard"]
     assert {s.country for s in sources.all_sources(db)} == {"RS", "WW"}
     db.set(sources.OVERRIDES, json.dumps({"startit": {"enabled": False, "interval": 1}}))
     startit = sources.all_sources(db)[1]
@@ -183,7 +183,8 @@ def test_round_skips_paused_disabled_and_dedupes_across_feeds(tmp_path):
 
     poller = _poller(db, handler, clock)
     db.set(sources.OVERRIDES, json.dumps({"startit": {"enabled": False}, "infostud": {"enabled": True, "url": "https://rss.infostud.com/x"},
-                                          "golangprojects": {"enabled": False}, "wwr-backend": {"enabled": False}}))
+                                          "golangprojects": {"enabled": False}, "wwr-backend": {"enabled": False},
+                                          "remoteok": {"enabled": False}, "remoteboard": {"enabled": False}}))
 
     async def main():
         db.set(sources.PAUSED, "1")

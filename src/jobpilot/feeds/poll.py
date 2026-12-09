@@ -16,7 +16,8 @@ from ..core.db import Database, FeedJob
 from ..filters import Filters, is_lead
 from . import region
 from . import sources as feed_sources
-from .parse import MAX_BYTES, FeedError, FeedItem, job_hash, parse
+from .jsonfeeds import parse_any
+from .parse import MAX_BYTES, FeedError, FeedItem, job_hash
 from .sources import Source
 
 log = logging.getLogger(__name__)
@@ -118,7 +119,7 @@ class FeedPoller:
         await self._client.aclose()
 
     async def _get(self, source: Source, state: dict) -> tuple[int, bytes, httpx.Headers, httpx.Response]:
-        headers = {"User-Agent": self._ua, "Accept": "application/rss+xml, application/atom+xml, application/xml;q=0.9, */*;q=0.5"}
+        headers = {"User-Agent": self._ua, "Accept": "application/rss+xml, application/atom+xml, application/xml;q=0.9, application/json;q=0.8, */*;q=0.5"}
         if state.get("etag"):
             headers["If-None-Match"] = state["etag"]
         if state.get("modified"):
@@ -146,7 +147,7 @@ class FeedPoller:
                 wait = _retry_after(response) if code in (429, 503) else None
                 raise FeedError(f"HTTP {code}")
             else:
-                feed = parse(body)
+                feed = parse_any(body)   # RSS/Atom, Remote OK JSON or a page with JSON-LD
                 result.items = len(feed.items)
                 if feed.ttl:
                     state["ttl"] = feed.ttl

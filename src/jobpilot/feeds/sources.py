@@ -57,6 +57,14 @@ BUILTIN: tuple[Source, ...] = (
            "https://weworkremotely.com/categories/remote-back-end-programming-jobs.rss", 120, builtin=True,
            match_summary=True, remote=True,
            note="удалённый back-end, ~37 вакансий; Go ищется и в описании, страны найма помечаются"),
+    # JSON, not RSS (checked 08.12.2026). Remote OK: their RSS is gone (410), /api?tag=golang gives ~30 jobs, the
+    # tag is put on HR and design jobs too, so the words are matched on the title only; their terms ask to link
+    # to the job on Remote OK and name them (url is their page, the name goes with every message).
+    # RemoteBoard: the Go page carries a schema.org ItemList in JSON-LD (20 newest of ~300), read rarely.
+    Source("remoteok", "Remote OK", "WW", "https://remoteok.com/api?tag=golang", 120, builtin=True, remote=True,
+           note="JSON API, тег golang; Go ищется только в названии, ссылка ведёт на Remote OK"),
+    Source("remoteboard", "RemoteBoard", "WW", "https://remoteboard.com/remote-jobs-golang", 360, builtin=True,
+           remote=True, note="страница Go-вакансий, 20 свежих из разметки JSON-LD"),
 )
 
 COUNTRIES = {"RS": "Сербия", "AM": "Армения", "ME": "Черногория", "DE": "Германия", "PL": "Польша",
