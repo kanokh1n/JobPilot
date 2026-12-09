@@ -25,6 +25,12 @@ REMOTEOK = json.dumps([
     {"id": "1003", "epoch": 1796630400, "company": "Gamma", "position": "Backend Engineer (Go)",
      "tags": ["golang"], "description": "", "location": "USA",
      "url": "https://remoteOK.com/remote-jobs/1003"},
+    {"id": "1005", "company": "Buoyant", "position": "Senior Software Engineer, Kubernetes Control Plane",
+     "tags": ["golang", "kubernetes"], "description": "<p>Our control plane is written in Go.</p>", "location": "Remote",
+     "url": "https://remoteOK.com/remote-jobs/1005"},
+    {"id": "1006", "company": "Epsilon", "position": "Account Director", "tags": ["golang", "sales"],
+     "description": "Ready to go to market? Let's go!", "location": "Worldwide",
+     "url": "https://remoteOK.com/remote-jobs/1006"},
     {"id": "1004", "slug": "remote-junior-go-developer-delta-1004", "company": "Delta",
      "position": "Junior Go Developer", "tags": [], "location": ""},
 ]).encode()
@@ -50,9 +56,10 @@ REMOTEBOARD_FULL = b"""<!DOCTYPE html><html><head><title>Remote Golang Jobs</tit
 # Form 2: an ItemList of plain links (name + url only).
 REMOTEBOARD_LINKS = b"""<html><head><script type='application/ld+json'>
 {"@type":"ItemList","itemListElement":[
- {"@type":"ListItem","position":1,"name":"Go Backend Developer","url":"https://remoteboard.com/job/go-1"},
- {"@type":"ListItem","position":2,"name":"Go Backend Developer","url":"https://remoteboard.com/job/go-1"},
- {"@type":"ListItem","position":3,"name":"Staff Engineer","url":"https://remoteboard.com/job/staff-2"}]}
+ {"@type":"ListItem","position":1,"name":"Associate Backend Engineer at GitLab","url":"https://remoteboard.com/job/go-1"},
+ {"@type":"ListItem","position":2,"name":"Associate Backend Engineer at GitLab","url":"https://remoteboard.com/job/go-1"},
+ {"@type":"ListItem","position":3,"name":"Product Growth Engineer at Tailscale","url":"https://remoteboard.com/job/staff-2"},
+ {"@type":"ListItem","position":4,"name":"Junior Engineer at Bestow","url":"https://remoteboard.com/job/jr-3"}]}
 </script></head></html>"""
 
 
@@ -62,30 +69,32 @@ def _source(key):
 
 def test_builtin_json_sources():
     ok, board = _source("remoteok"), _source("remoteboard")
-    assert ok.url == "https://remoteok.com/api?tag=golang" and ok.remote and not ok.match_summary
-    assert board.url == "https://remoteboard.com/remote-jobs-golang" and board.interval >= 360
+    assert ok.url == "https://remoteok.com/api?tag=golang" and ok.remote and ok.match_summary and not ok.topic_only
+    assert board.url == "https://remoteboard.com/remote-jobs-golang" and board.interval >= 360 and board.topic_only
     assert ok.country == board.country == "WW" and ok.enabled and board.enabled
 
 
 def test_remoteok_parsed():
     feed = parse_remoteok(REMOTEOK)
-    assert feed.title == "Remote OK" and len(feed.items) == 4      # the legal notice is skipped
-    acme, beta, gamma, delta = feed.items
+    assert feed.title == "Remote OK" and len(feed.items) == 6      # the legal notice is skipped
+    acme, beta, gamma, buoyant, epsilon, delta = feed.items
     assert (acme.title, acme.company, acme.external_id) == ("Senior Golang Engineer", "Acme", "remoteok-1001")
     assert acme.url.startswith("https://remoteOK.com/remote-jobs/")   # link back to Remote OK
     assert acme.published_at == "2026-12-08T08:00:00+00:00"
     assert acme.summary == "Теги: golang, backend, senior\nWe use Go & Postgres."
-    assert acme.categories == []                                     # tags never count for the words
+    assert acme.categories == [] and acme.text == "We use Go & Postgres."   # tags never count for the words
     assert gamma.published_at == "2026-12-07T08:00:00+00:00"
     assert delta.url == "https://remoteok.com/remote-jobs/remote-junior-go-developer-delta-1004"
 
 
-def test_remoteok_words_on_title_only_and_region(tmp_path):
+def test_remoteok_words_on_title_and_description_and_region(tmp_path):
     db = Database(tmp_path / "db.sqlite")
     filters, ok = feed_filters(db), _source("remoteok")
-    acme, beta, gamma, delta = (prepare(i, ok) for i in parse_remoteok(REMOTEOK).items)
+    acme, beta, gamma, buoyant, epsilon, delta = (prepare(i, ok) for i in parse_remoteok(REMOTEOK).items)
     assert matches(filters, acme, ok)
     assert not matches(filters, beta, ok)        # HR job with the golang tag
+    assert matches(filters, buoyant, ok)         # "Go" only in the description
+    assert not matches(filters, epsilon, ok)     # "go to market"; golang only in the tags
     assert matches(filters, gamma, ok)
     assert not matches(filters, delta, ok)       # junior
     assert acme.location == "Worldwide"
@@ -105,10 +114,15 @@ def test_remoteboard_job_postings():
     assert region.MARK not in prepare(eta, board).location
 
 
-def test_remoteboard_plain_links_deduped():
+def test_remoteboard_plain_links_deduped_and_all_on_topic(tmp_path):
     items = parse_jsonld(REMOTEBOARD_LINKS).items
-    assert [(i.title, i.url) for i in items] == [
-        ("Go Backend Developer", "https://remoteboard.com/job/go-1"), ("Staff Engineer", "https://remoteboard.com/job/staff-2")]
+    assert [(i.title, i.company, i.url) for i in items] == [
+        ("Associate Backend Engineer", "GitLab", "https://remoteboard.com/job/go-1"),
+        ("Product Growth Engineer", "Tailscale", "https://remoteboard.com/job/staff-2"),
+        ("Junior Engineer", "Bestow", "https://remoteboard.com/job/jr-3")]
+    filters, board = feed_filters(Database(tmp_path / "db.sqlite")), _source("remoteboard")
+    assert [matches(filters, i, board) for i in items] == [True, True, False]   # no "Go" needed, junior still out
+    assert not matches(filters, items[0], _source("helloworld"))
 
 
 def test_parse_any_dispatch():
@@ -136,6 +150,6 @@ def test_poll_reads_remoteok(tmp_path):
         return result
 
     result = asyncio.run(run())
-    assert result.status == "ok" and result.items == 4 and result.stored == 4
-    assert [j.company for j in result.new] == ["Acme", "Gamma"]
+    assert result.status == "ok" and result.items == 6 and result.stored == 6
+    assert [j.company for j in result.new] == ["Acme", "Gamma", "Buoyant"]
     assert "application/json" in seen["accept"]

@@ -2,7 +2,7 @@
 
 `parse_any` looks at the answer itself, so the poller, `feeds-check` and the feeds added on the site read
 all three kinds the same way. The tags of these boards are not passed on as categories: Remote OK puts
-"golang" on HR and design jobs too, so the filter words are matched on the title only.
+"golang" on HR and design jobs too, so the words are matched on the title and the description text.
 """
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import json
 import re
 from datetime import datetime, timezone
 
-from .parse import MAX_BYTES, SUMMARY_CHARS, Feed, FeedError, FeedItem, clean, parse
+from .parse import MAX_BYTES, SUMMARY_CHARS, Feed, FeedError, FeedItem, _split_title, clean, parse
 
 _LD = re.compile(rb"<script[^>]*type\s*=\s*[\"']application/ld\+json[\"'][^>]*>(.*?)</script>", re.I | re.S)
 
@@ -81,6 +81,7 @@ def parse_remoteok(data: bytes) -> Feed:
             external_id=(f"remoteok-{job_id}" if job_id else url)[:300], title=title[:300], url=(url or job_id)[:500],
             company=clean(_str(row.get("company")))[:120], location=location, hiring_in=location,
             summary=_summary(_str(row.get("description")), tags), categories=[],
+            text=clean(_str(row.get("description"))),   # for match_summary: the description without the tags
             published_at=_iso(row.get("date")) or _iso(row.get("epoch")),
         ))
     return Feed("Remote OK", None, items)
@@ -149,7 +150,8 @@ def parse_jsonld(data: bytes) -> Feed:
                 published = _iso(node.get("datePosted"))
             elif "ListItem" in kinds and isinstance(node.get("url"), str) and not isinstance(node.get("item"), dict):
                 name, url, ident = clean(_str(node.get("name"))), _str(node.get("url")), ""
-                company = location = hiring = summary = ""
+                name, company = _split_title(name)      # RemoteBoard: "Backend Engineer at GitLab"
+                location = hiring = summary = ""
                 published = None
             else:
                 continue

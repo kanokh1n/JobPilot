@@ -61,12 +61,15 @@ def matches(filters: Filters, item: FeedItem, source: Source | None = None) -> b
     """Words are looked for in the title and the categories: in English descriptions "go" is mostly the verb,
     and "junior" turns up in senior jobs ("mentor juniors"). A feed with `match_summary` (WWR, where Go is
     rarely in the title) also takes jobs whose description names a word, see _in_summary; the excluded words
-    still count only in the title and categories."""
+    still count only in the title and categories. A `topic_only` board (RemoteBoard's Go page) takes every
+    job without an excluded word."""
     if is_lead(item.title):
         return False
     head = " \n".join([item.title, *item.categories])
     if filters.match(head):
         return True
+    if source and source.topic_only:
+        return Filters(exclude=filters.exclude, require_marker=False, min_length=0).match(head)
     if not (source and source.match_summary and filters.include and (item.text or item.summary)):
         return False
     return Filters(exclude=filters.exclude, require_marker=False, min_length=0).match(head) \
