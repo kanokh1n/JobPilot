@@ -45,6 +45,7 @@ class Settings:
     exclude: tuple[str, ...] = ()   # words in the title that skip a vacancy (the go account's exclude list)
     pages: int = 50
     news_pages: int = 10            # vacancies found deeper are old: they go to the site, not to Telegram
+    remote_only: bool = True        # skip office and hybrid vacancies unless they offer relocation
 
     @classmethod
     def from_db(cls, db: Database, exclude: tuple[str, ...] = ()) -> "Settings":
@@ -78,9 +79,18 @@ def known(db: Database, vacancy_id: str) -> bool:
     return db.feed_job_known(SOURCE, vacancy_id) or applied(db, vacancy_id)
 
 
-def excluded(settings: Settings, card: dict) -> str | None:
+def office_only(card: dict, relocating: set[str]) -> bool:
+    """Office or hybrid work without remote and without relocation: of no use from Armenia. A card with no stated
+    format is kept. Relocation is Hirify's own mark from the vacancy text (the any_relocation search)."""
+    formats = {f.lower() for f in card.get("work_format") or []}
+    return bool(formats) and "remote" not in formats and str(card["vacancy_id"]) not in relocating
+
+
+def excluded(settings: Settings, card: dict, relocating: set[str] = frozenset()) -> str | None:
     if is_lead(card.get("title") or ""):
         return "lead"
+    if settings.remote_only and office_only(card, relocating):
+        return "office"
     for word in settings.exclude:
         if _has_word(card.get("title") or "", word):
             return word
@@ -117,6 +127,18 @@ def _item(card: dict, company: str = "", contacts: list[dict] | None = None) -> 
     )
 
 
+async def relocation_ids(client: HirifyClient, settings: Settings) -> set[str]:
+    """Ids of the filter's vacancies that offer relocation somewhere (Hirify reads it from the vacancy text)."""
+    query = "&".join(x for x in (settings.filter, "any_relocation=true") if x)
+    ids: set[str] = set()
+    for page in range(1, settings.pages + 1):
+        found, meta = await client.search(query, page=page)
+        ids |= {str(card["vacancy_id"]) for card in found}
+        if page >= int(meta.get("last_page") or 1):
+            break
+    return ids
+
+
 async def hirify_pass(db: Database, client: HirifyClient, settings: Settings, letter: str, tz: str, *,
                       live: bool = True, sleep=asyncio.sleep, now: datetime | None = None) -> Summary:
     summary = Summary()
@@ -136,6 +158,7 @@ async def hirify_pass(db: Database, client: HirifyClient, settings: Settings, le
         cards += [(page, card) for card in found]
         if page >= int(meta.get("last_page") or 1):
             break
+    relocating = await relocation_ids(client, settings) if settings.remote_only else set()
 
     for page, card in cards:
         vacancy_id = str(card["vacancy_id"])
@@ -147,7 +170,7 @@ async def hirify_pass(db: Database, client: HirifyClient, settings: Settings, le
         if direct and db.conn.execute("SELECT 1 FROM feed_jobs WHERE source = ? AND external_id = ? AND matched = 0",
                                       (SOURCE, vacancy_id)).fetchone():
             continue  # skipped for an exclude word before
-        word = excluded(settings, card)
+        word = excluded(settings, card, relocating)
         if word:
             db.add_feed_job(SOURCE, COUNTRY, _item(card), job_hash(card.get("title") or "", vacancy_id), False)
             summary.skipped += 1

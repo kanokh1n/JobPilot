@@ -84,7 +84,8 @@ With `HIRIFY_API_KEY` in `.env` (hirify.me/mcp-api, API) the worker reads Hirify
 Hirify's filter guide; by default Go backend anywhere). Where Hirify takes the
 application itself (`can_apply_directly`), it applies with the first Hirify profile and the letter
 `data/letters/hirify_en.txt` (or `go_en.txt`), at most 10 a pass and 100 a day (Hirify's own daily allowance); titles with the go account's
-exclude words are skipped. Every other vacancy goes to the site's Hirify tab and to Telegram like a feed item; up to 10 a pass get their contact revealed (Telegram, e-mail or form, 100 a day at Hirify), and the link then leads there.
+exclude words are skipped, and so are office and hybrid vacancies (no remote in `work_format`) unless Hirify marks them
+as offering relocation (a second search of the filter with `any_relocation=true`); `Settings.remote_only` turns this off. Every other vacancy goes to the site's Hirify tab and to Telegram like a feed item; up to 10 a pass get their contact revealed (Telegram, e-mail or form, 100 a day at Hirify), and the link then leads there.
 The first pass only fills the site.
 
 ## Site (v3)

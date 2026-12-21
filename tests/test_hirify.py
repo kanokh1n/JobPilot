@@ -11,20 +11,24 @@ TZ = "Asia/Yerevan"
 NOON = datetime(2026, 10, 23, 12, 0, tzinfo=ZoneInfo(TZ))
 
 
-def card(i, title="Senior Go Developer", direct=True, applied=False):
+def card(i, title="Senior Go Developer", direct=True, applied=False, formats=("remote",)):
     return {"vacancy_id": i, "title": title, "slug": f"{i}-go", "can_apply_directly": direct, "has_applied": applied,
-            "skills": ["go", "kafka"], "grades": ["senior"], "work_format": ["remote"], "remote_type": "global"}
+            "skills": ["go", "kafka"], "grades": ["senior"], "work_format": list(formats), "remote_type": "global"}
 
 
 class FakeHirify:
-    def __init__(self, cards, remaining=100, errors=None):
+    def __init__(self, cards, remaining=100, errors=None, relocating=()):
         self.cards, self.remaining, self.errors, self.applied = cards, remaining, errors or {}, []
+        self.relocating = set(relocating)
 
     async def me(self):
         return {"quota": {"apply": {"remaining": self.remaining}}}
 
     async def search(self, filter_query, page=1, per_page=50):
-        return (self.cards if page == 1 else []), {"last_page": 1}
+        cards = self.cards if page == 1 else []
+        if "any_relocation=true" in filter_query:
+            cards = [c for c in cards if c["vacancy_id"] in self.relocating]
+        return cards, {"last_page": 1}
 
     async def vacancy(self, vacancy_id):
         return {"company": f"Company {vacancy_id}"}
@@ -126,6 +130,8 @@ class PagedHirify(FakeHirify):
         self.pages = pages
 
     async def search(self, filter_query, page=1, per_page=50):
+        if "any_relocation=true" in filter_query:
+            return [], {"last_page": 1}
         return self.pages[page - 1], {"last_page": len(self.pages)}
 
 
@@ -145,3 +151,20 @@ def test_links_in_a_summary_become_clickable():
     assert '<a href="mailto:hr@acme.io" target="_blank" rel="noopener">hr@acme.io</a>' in out
     assert "Go &lt;b&gt;" in out and out.endswith('">https://hirify.me/v/go-dev</a>.')
     assert linkify("https://x.io/a?b=1&c=2", new_tab=False) == '<a href="https://x.io/a?b=1&amp;c=2">https://x.io/a?b=1&amp;c=2</a>'
+
+
+def test_office_and_hybrid_vacancies_need_relocation(tmp_path):
+    db = Database(tmp_path / "t.db")
+    cards = [card(1, "Go Onsite", formats=("onsite",)), card(2, "Go Hybrid", direct=False, formats=("hybrid",)),
+             card(3, "Go Relocation", direct=False, formats=("onsite",)),
+             card(4, "Go Mixed", direct=False, formats=("remote", "onsite")),
+             card(5, "Go Unknown", direct=False, formats=())]
+    client = FakeHirify(cards, relocating=[3])
+    s = run(db, client, Settings(profile_id=1, reveals_per_pass=0))
+    assert s.applied == 0 and client.applied == []  # no application to an office job either
+    assert sorted(j.title for j in s.listed) == ["Go Mixed", "Go Relocation", "Go Unknown"] and s.skipped == 2
+    again = run(db, FakeHirify(cards, relocating=[3]), Settings(profile_id=1, reveals_per_pass=0))
+    assert again.listed == [] and again.skipped == 0  # skipped once, remembered
+    off = run(Database(tmp_path / "t2.db"), FakeHirify(cards), Settings(profile_id=1, reveals_per_pass=0,
+                                                                         remote_only=False))
+    assert off.applied == 1 and len(off.listed) == 4
