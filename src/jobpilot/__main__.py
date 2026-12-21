@@ -37,23 +37,28 @@ async def run() -> None:
     scheduled = {"digest_time": ""}
 
     def schedule_digest(hhmm: str) -> None:
+        """An empty time turns the daily digest off: it is sent only by /digest or from the site."""
+        scheduled["digest_time"] = hhmm
+        if not hhmm:
+            if scheduler.get_job("digest"):
+                scheduler.remove_job("digest")
+            return
         hour, minute = hhmm.split(":")
         scheduler.add_job(
             notifier.send_digest, "cron", hour=int(hour), minute=int(minute),
             id="digest", replace_existing=True,
         )
-        scheduled["digest_time"] = hhmm
 
     async def follow_site() -> None:
         """The site runs in its own process and only writes settings; pick its changes up here."""
-        if db.get("digest_time") != scheduled["digest_time"]:
-            schedule_digest(db.get("digest_time"))
+        if (db.get("digest_time") or "") != scheduled["digest_time"]:
+            schedule_digest(db.get("digest_time") or "")
         if db.get(DIGEST_REQUEST) == "1":
             db.set(DIGEST_REQUEST, "0")
             if await notifier.send_digest() == 0:
                 await notifier.say("Дайджест с сайта: новых вакансий нет.")
 
-    schedule_digest(db.get("digest_time"))
+    schedule_digest(db.get("digest_time") or "")
     scheduler.add_job(follow_site, "interval", seconds=30, id="follow-site", replace_existing=True)
     scheduler.start()
 

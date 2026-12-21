@@ -15,7 +15,7 @@ DEFAULTS = {
     "include": json.dumps(["go", "golang", "go lang"]),
     "exclude": json.dumps(["стажер", "стажёр", "джуниор", "junior", "intern"]),
     "mode": "digest",
-    "digest_time": "09:00",
+    "digest_time": "",  # empty: no daily digest, only /digest
     "paused": "0",
 }
 

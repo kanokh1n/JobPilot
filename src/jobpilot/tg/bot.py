@@ -18,7 +18,7 @@ HELP = (
     "/include go, golang: слова, из которых нужно хотя бы одно\n"
     "/exclude junior, стажёр: слова, которые отбрасывают вакансию\n"
     "/mode realtime|digest: сразу или пачкой\n"
-    "/digest_time 09:00: время дайджеста\n"
+    "/digest_time 09:00 | off: время ежедневного дайджеста или выключить\n"
     "/digest: прислать накопленное сейчас\n"
     "/resume ru|en: какое резюме использовать для откликов на hh\n"
     "/sources: какие чаты и каналы слушает юзербот\n"
@@ -47,7 +47,7 @@ def build_dispatcher(
     async def filters(message: Message) -> None:
         f = db.filters()
         await message.answer(
-            f"Режим: {db.get('mode')}, дайджест в {db.get('digest_time')}\n"
+            f"Режим: {db.get('mode')}, дайджест {'в ' + db.get('digest_time') if db.get('digest_time') else 'только по /digest'}\n"
             f"Нужны (любое из): {', '.join(f.include) or 'любые'}\n"
             f"Исключить: {', '.join(f.exclude) or 'ничего'}\n"
             f"Пауза: {'да' if db.get('paused') == '1' else 'нет'}"
@@ -74,9 +74,14 @@ def build_dispatcher(
 
     @router.message(Command("digest_time"))
     async def digest_time(message: Message, command: CommandObject) -> None:
-        value = (command.args or "").strip()
+        value = (command.args or "").strip().lower()
+        if value in ("off", "нет", "выкл"):
+            db.set("digest_time", "")
+            reschedule("")
+            await message.answer("Ежедневный дайджест выключен, присылаю по /digest")
+            return
         if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", value):
-            await message.answer("Формат: /digest_time 09:00")
+            await message.answer("Формат: /digest_time 09:00 или /digest_time off")
             return
         db.set("digest_time", value)
         reschedule(value)

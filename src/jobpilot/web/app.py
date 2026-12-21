@@ -745,8 +745,8 @@ async def api_telegram(request: web.Request) -> web.Response:
         db.set("mode", body["mode"])
     if "digest_time" in body:
         value = str(body["digest_time"]).strip()
-        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", value):
-            raise web.HTTPBadRequest(text="время дайджеста в виде 09:00")
+        if value and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", value):
+            raise web.HTTPBadRequest(text="время дайджеста в виде 09:00 или пусто")
         db.set("digest_time", value)
     for key in ("include", "exclude"):
         if key in body:

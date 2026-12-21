@@ -93,9 +93,9 @@
       <label>Режим
         <select name="mode">
           <option value="realtime" {% if mode == 'realtime' %}selected{% endif %}>сразу, по одной</option>
-          <option value="digest" {% if mode == 'digest' %}selected{% endif %}>дайджест раз в день</option>
+          <option value="digest" {% if mode == 'digest' %}selected{% endif %}>дайджестом</option>
         </select></label>
-      <label>Время дайджеста <input type="time" name="digest_time" value="{{ digest_time }}" required></label>
+      <label>Время дайджеста <span class="muted small">(пусто = только по /digest)</span> <input type="time" name="digest_time" value="{{ digest_time }}"></label>
     </div>
     <label>Нужно хотя бы одно слово <span class="muted small">(через запятую; пусто = любые вакансии)</span>
       <textarea name="include" rows="2">{{ include | join(', ') }}</textarea></label>
@@ -150,7 +150,7 @@
 
 {% elif section == 'feeds' %}
 {% if feeds_paused and not hold.paused %}<div class="banner warn">Ленты на паузе: сайты вакансий не читаются.</div>{% endif %}
-<p class="muted">RSS сайтов вакансий по странам. Только чтение: откликаться на сайте руками. Подходящие под слова приходят в Телеграм так же, как посты из чатов: {{ 'сразу' if mode == 'realtime' else 'в дайджесте в ' ~ digest_time }} (режим в разделе <a href="/settings/telegram">Телеграм</a>).</p>
+<p class="muted">RSS сайтов вакансий по странам. Только чтение: откликаться на сайте руками. Подходящие под слова приходят в Телеграм так же, как посты из чатов: {{ 'сразу' if mode == 'realtime' else ('в дайджесте в ' ~ digest_time if digest_time else 'в дайджесте по /digest') }} (режим в разделе <a href="/settings/telegram">Телеграм</a>).</p>
 <div class="grid2">
   <form class="panel form" data-api="/api/feeds">
     <h3>Фильтр</h3>

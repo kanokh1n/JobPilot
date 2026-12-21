@@ -76,6 +76,8 @@ def test_telegram_page_and_settings(tmp_path):
         assert db.filters().include == ["php", "go", "golang"] and db.filters().exclude == []
         assert sources.paused(db)
         assert (await client.post("/api/telegram", json={"digest_time": "25:00"})).status == 400
+        assert (await client.post("/api/telegram", json={"digest_time": ""})).status == 200
+        assert db.get("digest_time") == ""  # no daily digest, only /digest
         assert (await client.post("/api/telegram", json={"mode": "often"})).status == 400
 
         r = await client.post("/api/telegram", json={"folder": "", "sources": "https://t.me/remote_jobs\n@more, -1001234567"})

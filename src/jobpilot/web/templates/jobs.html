@@ -31,7 +31,7 @@
 <div class="nums">
   <div><b>{{ sm.s.today }}</b><span class="cap">сегодня</span></div>
   <div><b>{{ sm.s.week }}</b><span class="cap">за 7 дней</span></div>
-  <div><b>{{ sm.s.pending }}</b><span class="cap">{{ 'ждут дайджеста в ' ~ sm.digest_time if sm.mode == 'digest' else 'ещё не отправлены' }}</span></div>
+  <div><b>{{ sm.s.pending }}</b><span class="cap">{{ ('ждут дайджеста в ' ~ sm.digest_time if sm.digest_time else 'ждут /digest') if sm.mode == 'digest' else 'ещё не отправлены' }}</span></div>
   <div><b>{{ applied_here }}</b><span class="cap">откликов вручную</span></div>
   <div><b>{{ sm.seen.names | length }}</b><span class="cap">чатов слушает</span></div>
   <p class="muted small"><a href="/settings/telegram">слова и источники →</a></p>
